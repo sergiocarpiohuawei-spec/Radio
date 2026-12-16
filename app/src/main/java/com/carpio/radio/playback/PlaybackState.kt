@@ -42,6 +42,7 @@ fun Station.toMediaItem(url: String, forCast: Boolean): MediaItem {
                 .setTitle(name)
                 .setStation(name)
                 .setArtworkUri(favicon?.let(Uri::parse))
+                .apply { Artwork.cached(id)?.let { setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER) } }
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)

@@ -100,5 +100,5 @@ class PlayerConnection(context: Context) {
 
     fun next() = controller?.seekToNextMediaItem()
     fun previous() = controller?.seekToPreviousMediaItem()
-    fun stop() = controller?.run { stop(); clearMediaItems() }
+    fun stop() = controller?.run { pause(); stop(); clearMediaItems() }
 }

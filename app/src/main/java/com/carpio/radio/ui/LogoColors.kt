@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.drawable.toBitmap
-import androidx.palette.graphics.Palette
+import com.carpio.radio.playback.Artwork
 import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
@@ -51,25 +51,6 @@ fun rememberLogoColors(url: String?): LogoColors? {
 
 private fun extract(bitmap: Bitmap): LogoColors {
     val bmp = if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
-    // Fondo: media de los píxeles del borde (los transparentes cuentan como blanco).
-    var r = 0L; var g = 0L; var b = 0L; var n = 0
-    val w = bmp.width; val h = bmp.height
-    fun add(x: Int, y: Int) {
-        val p = bmp.getPixel(x, y)
-        val a = (p ushr 24) and 0xFF
-        val f = a / 255f
-        r += ((((p shr 16) and 0xFF) * f) + 255 * (1 - f)).toLong()
-        g += ((((p shr 8) and 0xFF) * f) + 255 * (1 - f)).toLong()
-        b += (((p and 0xFF) * f) + 255 * (1 - f)).toLong()
-        n++
-    }
-    val step = maxOf(1, minOf(w, h) / 24)
-    for (x in 0 until w step step) { add(x, 0); add(x, h - 1) }
-    for (y in 0 until h step step) { add(0, y); add(w - 1, y) }
-    val background = Color(red = (r / n).toInt(), green = (g / n).toInt(), blue = (b / n).toInt())
-
-    val palette = Palette.from(bmp).maximumColorCount(16).generate()
-    val swatch = palette.vibrantSwatch ?: palette.darkVibrantSwatch ?: palette.dominantSwatch
-    val accent = swatch?.rgb?.let { Color(it) } ?: background
-    return LogoColors(background, accent)
+    val edge = Artwork.edgeColor(bmp)
+    return LogoColors(Color(edge), Color(Artwork.accentColor(bmp) ?: edge))
 }

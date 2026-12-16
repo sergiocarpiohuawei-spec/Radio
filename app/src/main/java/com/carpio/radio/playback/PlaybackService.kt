@@ -2,6 +2,7 @@ package com.carpio.radio.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import androidx.core.app.NotificationManagerCompat
 import android.media.RingtoneManager
 import android.os.Bundle
 import androidx.annotation.OptIn
@@ -97,8 +98,23 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session
 
+    /** Parada (no en pausa): sin emisora cargada, o detenida y sin intención de sonar. */
+    private fun isStopped(): Boolean =
+        active.mediaItemCount == 0 || (active.playbackState == Player.STATE_IDLE && !active.playWhenReady)
+
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        if (isStopped()) {
+            // Radio parada: fuera de la barra de notificaciones y de la pantalla de bloqueo.
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            NotificationManagerCompat.from(this).cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
+            return
+        }
+        super.onUpdateNotification(session, startInForegroundRequired)
+    }
+
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (!active.playWhenReady || active.mediaItemCount == 0) stopSelf()
+        // En pausa se mantiene la notificación para poder reanudar; parada, se cierra todo.
+        if (isStopped()) stopSelf()
     }
 
     override fun onDestroy() {
@@ -129,6 +145,9 @@ class PlaybackService : MediaLibraryService() {
                 .setArtist(live ?: "En directo")
                 .setStation(stationName)
                 .setArtworkUri(item?.artworkUri ?: stream.artworkUri)
+                .apply {
+                    item?.artworkData?.let { setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER) }
+                }
                 .build()
         }
     }
@@ -197,6 +216,7 @@ class PlaybackService : MediaLibraryService() {
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (!isPlaying) return
+            ensureArtwork()
             val item = active.currentMediaItem ?: return
             val url = item.mediaMetadata.extras?.getString(EXTRA_URL) ?: return
             val id = item.mediaId
@@ -207,6 +227,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val st = mediaItem?.mediaId?.let { Repository.find(it) } ?: return
             Repository.addRecent(st)
+            ensureArtwork()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -224,6 +245,28 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onPlayerError(error: PlaybackException) = handleError()
+    }
+
+    /** Pone el logo con el color de la emisora en la notificación y la pantalla de bloqueo. */
+    private fun ensureArtwork() {
+        if (active !== exo) return // En Chromecast cambiar el elemento cortaría el sonido.
+        val item = exo.currentMediaItem ?: return
+        if (item.mediaMetadata.artworkData != null) return
+        val st = Repository.find(item.mediaId) ?: return
+        scope.launch {
+            val bytes = Artwork.make(this@PlaybackService, st) ?: return@launch
+            val current = exo.currentMediaItem ?: return@launch
+            if (active !== exo || current.mediaId != st.id || current.mediaMetadata.artworkData != null) return@launch
+            val updated = current.buildUpon()
+                .setMediaMetadata(
+                    current.mediaMetadata.buildUpon()
+                        .setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                        .build()
+                )
+                .build()
+            // Mismo enlace: ExoPlayer actualiza los datos sin cortar el sonido.
+            exo.replaceMediaItem(exo.currentMediaItemIndex, updated)
+        }
     }
 
     private fun handleError() {
@@ -270,7 +313,9 @@ class PlaybackService : MediaLibraryService() {
             retryRounds.remove(st.id)
             attempts.remove(st.id)
             refreshed.remove(st.id)
+            player.pause()
             player.stop()
+            player.clearMediaItems()
             PlaybackEvents.message.value = null
             PlaybackEvents.notFound.value = Repository.find(st.id) ?: st
             return
@@ -466,6 +511,7 @@ class PlaybackService : MediaLibraryService() {
     private fun stopAll() {
         SleepTimer.cancel()
         PlaybackEvents.alarmRinging.value = false
+        active.pause()
         active.stop()
         active.clearMediaItems()
     }
