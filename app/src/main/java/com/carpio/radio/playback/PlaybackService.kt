@@ -1,0 +1,417 @@
+package com.carpio.radio.playback
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.media.RingtoneManager
+import android.os.Bundle
+import androidx.annotation.OptIn
+import androidx.media3.cast.CastPlayer
+import androidx.media3.cast.SessionAvailabilityListener
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaSession
+import androidx.media3.session.DefaultMediaNotificationProvider
+import com.carpio.radio.R
+import com.carpio.radio.data.Repository
+import com.carpio.radio.data.Station
+import com.carpio.radio.ui.MainActivity
+import com.google.android.gms.cast.framework.CastContext
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@OptIn(UnstableApi::class)
+class PlaybackService : MediaLibraryService() {
+
+    private lateinit var exo: ExoPlayer
+    private var cast: CastPlayer? = null
+    /** Reproductor activo: el del móvil o el de Chromecast. */
+    private lateinit var active: Player
+    private lateinit var session: MediaLibrarySession
+    private val scope = MainScope()
+
+    /** Intentos por emisora: índice del enlace que se está probando. */
+    private val attempts = mutableMapOf<String, Int>()
+    private val refreshed = mutableSetOf<String>()
+    private val retryRounds = mutableMapOf<String, Int>()
+    private var sleepJob: Job? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val http = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setUserAgent("RadioCarpio/1.0")
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(20_000)
+        exo = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+        exo.addListener(listener)
+        active = exo
+
+        val openApp = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        session = MediaLibrarySession.Builder(this, RadioPlayer(exo), callback)
+            .setSessionActivity(openApp)
+            .build()
+
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this).build().apply {
+                setSmallIcon(R.drawable.ic_notification)
+            }
+        )
+        setupCast()
+        scope.launch { SleepTimer.endAt.collect { scheduleSleep(it) } }
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (!active.playWhenReady || active.mediaItemCount == 0) stopSelf()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        session.release()
+        cast?.setSessionAvailabilityListener(null)
+        cast?.release()
+        exo.release()
+        super.onDestroy()
+    }
+
+    // ---------------- Lo que suena ----------------
+
+    /**
+     * Envuelve al reproductor para que la notificación, la pantalla de bloqueo y Android Auto
+     * muestren siempre el nombre de la emisora como título y la canción o programa debajo.
+     */
+    private inner class RadioPlayer(player: Player) : ForwardingPlayer(player) {
+        override fun getMediaMetadata(): MediaMetadata {
+            val stream = super.getMediaMetadata()
+            val item = currentMediaItem?.mediaMetadata
+            val stationName = item?.station?.toString() ?: item?.title?.toString()
+                ?: return stream
+            val live = stream.title?.toString()?.trim()
+                ?.takeIf { it.isNotEmpty() && it != stationName }
+            return stream.buildUpon()
+                .setTitle(stationName)
+                .setArtist(live ?: "En directo")
+                .setStation(stationName)
+                .setArtworkUri(item?.artworkUri ?: stream.artworkUri)
+                .build()
+        }
+    }
+
+    // ---------------- Chromecast ----------------
+
+    private fun setupCast() {
+        val ctx = try {
+            CastContext.getSharedInstance(this)
+        } catch (t: Throwable) {
+            null // Sin Google Play Services: la app funciona igual, pero sin Chromecast.
+        } ?: return
+        val player = CastPlayer(ctx)
+        player.addListener(listener)
+        player.setSessionAvailabilityListener(object : SessionAvailabilityListener {
+            override fun onCastSessionAvailable() {
+                PlaybackEvents.castDevice.value =
+                    ctx.sessionManager.currentCastSession?.castDevice?.friendlyName
+                switchTo(player)
+            }
+            override fun onCastSessionUnavailable() {
+                PlaybackEvents.castDevice.value = null
+                switchTo(exo)
+            }
+        })
+        cast = player
+        if (player.isCastSessionAvailable) {
+            PlaybackEvents.castDevice.value = ctx.sessionManager.currentCastSession?.castDevice?.friendlyName
+            switchTo(player)
+        }
+    }
+
+    private fun switchTo(target: Player) {
+        val previous = active
+        if (previous === target) return
+        val forCast = target !== exo
+        val index = previous.currentMediaItemIndex.coerceAtLeast(0)
+        val items = (0 until previous.mediaItemCount).mapNotNull { i ->
+            Repository.find(previous.getMediaItemAt(i).mediaId)?.let { st ->
+                st.toMediaItem(if (forCast) st.castUrl() else st.primaryUrl, forCast)
+            }
+        }
+        // Al enviar a un altavoz sigue sonando allí; al desconectar, el móvil no arranca solo.
+        val keepPlaying = forCast && previous.playWhenReady
+        previous.stop()
+        previous.clearMediaItems()
+        active = target
+        PlaybackEvents.casting.value = forCast
+        session.player = RadioPlayer(target)
+        attempts.clear()
+        if (items.isNotEmpty()) {
+            target.setMediaItems(items, index.coerceAtMost(items.lastIndex), C.TIME_UNSET)
+            target.playWhenReady = keepPlaying
+            target.prepare()
+            val current = Repository.find(items[index.coerceAtMost(items.lastIndex)].mediaId)
+            if (forCast && current != null && current.httpsUrl == null) {
+                PlaybackEvents.message.value =
+                    "${current.name} usa un enlace antiguo (http) y puede que solo suene en el móvil."
+            }
+        }
+    }
+
+    // ---------------- Cambio automático de enlace ----------------
+
+    private val listener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (!isPlaying) return
+            val item = active.currentMediaItem ?: return
+            val url = item.mediaMetadata.extras?.getString(EXTRA_URL) ?: return
+            val id = item.mediaId
+            attempts.remove(id); refreshed.remove(id); retryRounds.remove(id)
+            if (!id.startsWith("alarm:")) Repository.markWorking(id, url)
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val st = mediaItem?.mediaId?.let { Repository.find(it) } ?: return
+            Repository.addRecent(st)
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) PlaybackEvents.message.value = null
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady && PlaybackEvents.alarmRinging.value) {
+                PlaybackEvents.alarmRinging.value = false
+                exo.repeatMode = Player.REPEAT_MODE_OFF
+            }
+        }
+
+        override fun onPlayerError(error: PlaybackException) = handleError()
+    }
+
+    private fun handleError() {
+        val player = active
+        val item = player.currentMediaItem ?: return
+        val id = item.mediaId
+        if (id.startsWith("alarm:")) return
+        val st = Repository.find(id) ?: return
+        val forCast = player !== exo
+        val urls = candidateUrls(st, forCast)
+        val next = (attempts[id] ?: 0) + 1
+        if (next < urls.size) {
+            attempts[id] = next
+            playUrl(player, st, urls[next], forCast)
+            return
+        }
+        if (id !in refreshed) {
+            refreshed += id
+            PlaybackEvents.message.value = "Buscando otro enlace para ${st.name}…"
+            scope.launch {
+                val updated = Repository.refreshLinks(id)
+                if (updated != null && active === player) {
+                    attempts[id] = 0
+                    playUrl(player, updated, candidateUrls(updated, forCast).first(), forCast)
+                } else {
+                    retryLater(player, st, forCast)
+                }
+            }
+            return
+        }
+        retryLater(player, st, forCast)
+    }
+
+    /** Puede ser un corte de cobertura: se reintenta unas cuantas veces antes de rendirse. */
+    private fun retryLater(player: Player, st: Station, forCast: Boolean) {
+        val rounds = (retryRounds[st.id] ?: 0) + 1
+        retryRounds[st.id] = rounds
+        if (PlaybackEvents.alarmRinging.value) {
+            playAlarmTone()
+            return
+        }
+        if (rounds > 6) {
+            Repository.markBroken(st.id)
+            PlaybackEvents.message.value = "${st.name} no responde ahora mismo. Prueba más tarde u otra emisora."
+            retryRounds.remove(st.id)
+            return
+        }
+        PlaybackEvents.message.value = "Reconectando ${st.name}…"
+        scope.launch {
+            delay(5_000L * rounds)
+            if (active === player && player.currentMediaItem?.mediaId == st.id) {
+                attempts[st.id] = 0
+                val fresh = Repository.find(st.id) ?: st
+                playUrl(player, fresh, candidateUrls(fresh, forCast).first(), forCast)
+            }
+        }
+    }
+
+    private fun candidateUrls(st: Station, forCast: Boolean): List<String> =
+        if (forCast) st.urls.sortedByDescending { it.startsWith("https") } else st.urls
+
+    private fun playUrl(player: Player, st: Station, url: String, forCast: Boolean) {
+        val index = player.currentMediaItemIndex.coerceAtLeast(0)
+        player.replaceMediaItem(index, st.toMediaItem(url, forCast))
+        player.prepare()
+        player.play()
+    }
+
+    private fun playAlarmTone() {
+        val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
+        if (active !== exo) switchTo(exo)
+        exo.setMediaItem(
+            MediaItem.Builder().setMediaId("alarm:tone").setUri(uri)
+                .setMediaMetadata(MediaMetadata.Builder().setTitle("Despertador").build())
+                .build()
+        )
+        exo.repeatMode = Player.REPEAT_MODE_ONE
+        exo.prepare()
+        exo.play()
+    }
+
+    // ---------------- Temporizador ----------------
+
+    private fun scheduleSleep(endAt: Long?) {
+        sleepJob?.cancel()
+        if (endAt == null) return
+        sleepJob = scope.launch {
+            val fadeMs = 30_000L
+            delay((endAt - System.currentTimeMillis() - fadeMs).coerceAtLeast(0))
+            val player = active
+            val startVolume = player.volume
+            val steps = 30
+            for (i in 1..steps) {
+                player.volume = startVolume * (1f - i / steps.toFloat())
+                delay(fadeMs / steps)
+            }
+            player.pause()
+            player.volume = startVolume
+            SleepTimer.cancel()
+        }
+    }
+
+    // ---------------- Android Auto y otros controladores ----------------
+
+    private val callback = object : MediaLibrarySession.Callback {
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "Radio Carpio"), params))
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val children = when (parentId) {
+                ROOT -> listOf(folder(FAVORITES, "Favoritas"), folder(RECENTS, "Recientes"))
+                FAVORITES -> Repository.favorites.value.map { it.toMediaItem(it.primaryUrl, false) }
+                RECENTS -> Repository.recents.value.map { it.toMediaItem(it.primaryUrl, false) }
+                else -> emptyList()
+            }
+            return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(children), params))
+        }
+
+        override fun onGetItem(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            val st = Repository.find(mediaId)
+                ?: return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+            return Futures.immediateFuture(LibraryResult.ofItem(st.toMediaItem(st.primaryUrl, false), null))
+        }
+
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> =
+            Futures.immediateFuture(mediaItems.mapNotNull { resolve(it) }.toMutableList())
+
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            // Si se elige una favorita (p. ej. desde el coche) se carga toda la lista,
+            // para que funcionen los botones de emisora anterior/siguiente.
+            val single = mediaItems.singleOrNull()
+            val favs = Repository.favorites.value
+            if (single != null && favs.any { it.id == single.mediaId }) {
+                val forCast = active !== exo
+                val all = favs.map { it.toMediaItem(if (forCast) it.castUrl() else it.primaryUrl, forCast) }
+                val idx = favs.indexOfFirst { it.id == single.mediaId }
+                return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(all, idx, C.TIME_UNSET))
+            }
+            val resolved = mediaItems.mapNotNull { resolve(it) }
+            return Futures.immediateFuture(
+                MediaSession.MediaItemsWithStartPosition(
+                    resolved, startIndex.coerceIn(0, (resolved.size - 1).coerceAtLeast(0)), C.TIME_UNSET,
+                )
+            )
+        }
+    }
+
+    private fun resolve(item: MediaItem): MediaItem? {
+        if (item.mediaId.startsWith("alarm:")) return item
+        val st = Repository.find(item.mediaId) ?: return item.takeIf { it.localConfiguration != null }
+        val forCast = active !== exo
+        return st.toMediaItem(if (forCast) st.castUrl() else st.primaryUrl, forCast)
+    }
+
+    private fun folder(id: String, title: String) = MediaItem.Builder()
+        .setMediaId(id)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setIsBrowsable(true)
+                .setIsPlayable(false)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
+                .build()
+        )
+        .build()
+
+    companion object {
+        private const val ROOT = "root"
+        private const val FAVORITES = "favorites"
+        private const val RECENTS = "recents"
+    }
+}
