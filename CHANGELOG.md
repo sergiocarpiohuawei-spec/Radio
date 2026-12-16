@@ -1,5 +1,9 @@
 # Novedades de Radio Carpio
 
+## 0.6 — 16/12/2026
+- Logo nuevo: radio blanca sobre un degradado de coral, morado y ámbar.
+- Nuevo icono en la notificación y en los iconos temáticos de Android.
+
 ## 0.5 — 16/12/2026
 - Nuevo botón ✕ Cerrar en la pantalla de bloqueo y en la notificación.
 - Parar o Cerrar quitan la radio de la notificación y de la pantalla de bloqueo, sin dejar la tarjeta de «reanudar».

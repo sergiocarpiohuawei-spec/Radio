@@ -1,8 +1,16 @@
 {
-  "versionCode": 500,
-  "versionName": "0.5",
+  "versionCode": 600,
+  "versionName": "0.6",
   "apk": "apk/RadioCarpio.apk",
   "history": [
+    {
+      "code": 600,
+      "name": "0.6",
+      "notes": [
+        "Logo nuevo: radio blanca sobre un degradado de coral, morado y ámbar.",
+        "Nuevo icono en la notificación y en los iconos temáticos de Android."
+      ]
+    },
     {
       "code": 500,
       "name": "0.5",

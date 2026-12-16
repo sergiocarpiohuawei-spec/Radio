@@ -30,7 +30,7 @@ class LogicTest {
     @Test fun changelogParsesRepoFile() {
         val text = File("../CHANGELOG.md").readText()
         val entries = Changelog.parse(text)
-        assertEquals("0.5", entries.first().version)
+        assertEquals("0.6", entries.first().version)
         assertTrue(entries.first().items.isNotEmpty())
         assertTrue(entries.last().items.size >= 5)
     }

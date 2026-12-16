@@ -44,7 +44,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
 import com.carpio.radio.R
 import com.carpio.radio.data.Station
-import com.carpio.radio.ui.theme.BrandGradient
 import com.google.android.gms.cast.framework.CastButtonFactory
 import kotlin.math.absoluteValue
 
@@ -55,12 +54,17 @@ fun BrandMark(size: Dp, modifier: Modifier = Modifier) {
         modifier
             .size(size)
             .clip(RoundedCornerShape(size * 0.28f))
-            .background(BrandGradient)
     ) {
+        Image(
+            painter = painterResource(R.drawable.ic_launcher_background),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+        )
         Image(
             painter = painterResource(R.drawable.ic_launcher_foreground),
             contentDescription = null,
-            modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = 1.45f, scaleY = 1.45f),
+            modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = 1.3f, scaleY = 1.3f),
             contentScale = ContentScale.Crop,
         )
     }
