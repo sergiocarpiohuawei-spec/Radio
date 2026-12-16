@@ -386,6 +386,7 @@ class PlaybackService : MediaLibraryService() {
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                 .add(CMD_STOP)
                 .add(CMD_DISCONNECT)
+                .add(CMD_CLOSE)
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
@@ -400,7 +401,7 @@ class PlaybackService : MediaLibraryService() {
             args: Bundle,
         ): ListenableFuture<SessionResult> {
             when (customCommand.customAction) {
-                CMD_STOP.customAction -> stopAll()
+                CMD_STOP.customAction, CMD_CLOSE.customAction -> stopAll()
                 CMD_DISCONNECT.customAction -> disconnectCast()
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
@@ -410,8 +411,14 @@ class PlaybackService : MediaLibraryService() {
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "Radio Carpio"), params))
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            // Android pregunta por la raíz "recent" para dejar una tarjeta de reanudar tras parar.
+            // La rechazamos: parada, la radio desaparece del todo.
+            if (params?.isRecent == true) {
+                return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_NOT_SUPPORTED))
+            }
+            return Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "Radio Carpio"), params))
+        }
 
         override fun onGetChildren(
             session: MediaLibrarySession,
@@ -498,22 +505,31 @@ class PlaybackService : MediaLibraryService() {
             .setIconResId(R.drawable.ic_stop)
             .setSessionCommand(CMD_STOP)
             .build()
-        if (active === exo) return ImmutableList.of(stop)
+        val close = CommandButton.Builder()
+            .setDisplayName("Cerrar")
+            .setIconResId(R.drawable.ic_close)
+            .setSessionCommand(CMD_CLOSE)
+            .build()
+        if (active === exo) return ImmutableList.of(stop, close)
         val disconnect = CommandButton.Builder()
             .setDisplayName("Desconectar")
             .setIconResId(R.drawable.ic_cast_disconnect)
             .setSessionCommand(CMD_DISCONNECT)
             .build()
-        return ImmutableList.of(stop, disconnect)
+        // Android solo muestra dos botones extra: con Chromecast, Desconectar y Cerrar.
+        return ImmutableList.of(disconnect, close)
     }
 
-    /** Para la radio y quita la notificación. */
+    /** Para la radio y quita la notificación y el reproductor de la pantalla de bloqueo. */
     private fun stopAll() {
         SleepTimer.cancel()
         PlaybackEvents.alarmRinging.value = false
         active.pause()
         active.stop()
         active.clearMediaItems()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        NotificationManagerCompat.from(this).cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
+        stopSelf()
     }
 
     /** Corta el envío al altavoz Chromecast. */
@@ -524,6 +540,7 @@ class PlaybackService : MediaLibraryService() {
     companion object {
         private val CMD_STOP = SessionCommand("com.carpio.radio.STOP", Bundle.EMPTY)
         private val CMD_DISCONNECT = SessionCommand("com.carpio.radio.DISCONNECT", Bundle.EMPTY)
+        private val CMD_CLOSE = SessionCommand("com.carpio.radio.CLOSE", Bundle.EMPTY)
         private const val ROOT = "root"
         private const val FAVORITES = "favorites"
         private const val RECENTS = "recents"

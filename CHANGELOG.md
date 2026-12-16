@@ -1,5 +1,10 @@
 # Novedades de Radio Carpio
 
+## 0.5 — 16/12/2026
+- Nuevo botón ✕ Cerrar en la pantalla de bloqueo y en la notificación.
+- Parar o Cerrar quitan la radio de la notificación y de la pantalla de bloqueo, sin dejar la tarjeta de «reanudar».
+- Con Chromecast, la notificación muestra Desconectar y Cerrar.
+
 ## 0.4 — 16/12/2026
 - La notificación y la pantalla de bloqueo muestran el logo real de la emisora (también los que antes no salían) con un toque suave de su color.
 - Si la radio está parada (no en pausa), desaparece de las notificaciones al salir de la app.
