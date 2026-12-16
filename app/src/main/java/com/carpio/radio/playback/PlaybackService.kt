@@ -13,6 +13,8 @@ import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Metadata
+import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -31,6 +33,8 @@ import com.carpio.radio.R
 import com.carpio.radio.data.Repository
 import com.carpio.radio.data.Station
 import com.carpio.radio.ui.MainActivity
+import com.carpio.radio.widget.NowPlaying
+import com.carpio.radio.widget.RadioWidget
 import com.google.android.gms.cast.framework.CastContext
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
@@ -118,6 +122,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        NowPlaying.playing = false
+        RadioWidget.refresh(this)
         scope.cancel()
         session.release()
         cast?.setSessionAvailabilityListener(null)
@@ -138,7 +144,9 @@ class PlaybackService : MediaLibraryService() {
             val item = currentMediaItem?.mediaMetadata
             val stationName = item?.station?.toString() ?: item?.title?.toString()
                 ?: return stream
-            val live = stream.title?.toString()?.trim()
+            // El título de la emisora (ICY) se guarda como artista del elemento: ExoPlayer da
+            // prioridad a los datos del elemento, así que stream.title sería el nombre de la emisora.
+            val live = (item?.artist ?: stream.title)?.toString()?.trim()
                 ?.takeIf { it.isNotEmpty() && it != stationName }
             return stream.buildUpon()
                 .setTitle(stationName)
@@ -215,6 +223,7 @@ class PlaybackService : MediaLibraryService() {
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            publishWidget()
             if (!isPlaying) return
             ensureArtwork()
             val item = active.currentMediaItem ?: return
@@ -228,6 +237,13 @@ class PlaybackService : MediaLibraryService() {
             val st = mediaItem?.mediaId?.let { Repository.find(it) } ?: return
             Repository.addRecent(st)
             ensureArtwork()
+            publishWidget()
+        }
+
+        override fun onMetadata(metadata: Metadata) {
+            val icy = (0 until metadata.length()).map { metadata[it] }.filterIsInstance<IcyInfo>().firstOrNull()
+                ?: return
+            setLiveTitle(icy.title?.trim()?.takeIf { it.isNotEmpty() })
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -245,6 +261,36 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onPlayerError(error: PlaybackException) = handleError()
+    }
+
+    /**
+     * Lo que está sonando según la emisora: se muestra bajo el nombre, se guarda en
+     * «Canciones» si es una canción y se actualiza el widget.
+     */
+    private fun setLiveTitle(title: String?) {
+        if (active !== exo) return
+        val current = exo.currentMediaItem ?: return
+        val st = Repository.find(current.mediaId)
+        val shown = title?.takeIf { it != st?.name }
+        if (current.mediaMetadata.artist?.toString() != shown) {
+            val updated = current.buildUpon()
+                .setMediaMetadata(current.mediaMetadata.buildUpon().setArtist(shown).build())
+                .build()
+            exo.replaceMediaItem(exo.currentMediaItemIndex, updated)
+        }
+        if (shown != null && st != null) Repository.addSong(shown, st)
+        publishWidget()
+    }
+
+    /** Cuenta al widget de la pantalla de inicio qué suena. */
+    private fun publishWidget() {
+        val item = active.currentMediaItem
+        val id = item?.mediaId?.takeUnless { it.startsWith("alarm:") }
+        if (id != null) NowPlaying.stationId = id
+        NowPlaying.playing = item != null && (active.isPlaying ||
+            (active.playWhenReady && active.playbackState == Player.STATE_BUFFERING))
+        NowPlaying.song = item?.mediaMetadata?.artist?.toString()
+        RadioWidget.refresh(this)
     }
 
     /** Pone el logo con el color de la emisora en la notificación y la pantalla de bloqueo. */
@@ -417,7 +463,7 @@ class PlaybackService : MediaLibraryService() {
             if (params?.isRecent == true) {
                 return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_NOT_SUPPORTED))
             }
-            return Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "Radio Carpio"), params))
+            return Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "CarpioFM"), params))
         }
 
         override fun onGetChildren(
@@ -529,6 +575,7 @@ class PlaybackService : MediaLibraryService() {
         active.clearMediaItems()
         stopForeground(STOP_FOREGROUND_REMOVE)
         NotificationManagerCompat.from(this).cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
+        publishWidget()
         stopSelf()
     }
 

@@ -30,7 +30,7 @@ class LogicTest {
     @Test fun changelogParsesRepoFile() {
         val text = File("../CHANGELOG.md").readText()
         val entries = Changelog.parse(text)
-        assertEquals("0.6", entries.first().version)
+        assertEquals("0.7", entries.first().version)
         assertTrue(entries.first().items.isNotEmpty())
         assertTrue(entries.last().items.size >= 5)
     }
@@ -83,5 +83,14 @@ class LogicTest {
         assertEquals(19, sat.get(Calendar.DAY_OF_MONTH))
 
         assertNull(AlarmScheduler.nextTrigger(weekdays.copy(enabled = false), now))
+    }
+
+    @Test fun songsAreDetected() {
+        assertEquals("DUA LIPA" to "HOUDINI", com.carpio.radio.data.splitSong(" DUA LIPA - HOUDINI "))
+        assertEquals("AC/DC" to "Thunderstruck", com.carpio.radio.data.splitSong("AC/DC - Thunderstruck"))
+        assertNull(com.carpio.radio.data.splitSong("Hoy por hoy"))
+        assertNull(com.carpio.radio.data.splitSong(" - "))
+        assertNull(com.carpio.radio.data.splitSong("123 - 456"))
+        assertNull(com.carpio.radio.data.splitSong(null))
     }
 }

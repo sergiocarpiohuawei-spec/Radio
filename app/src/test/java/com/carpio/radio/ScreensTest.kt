@@ -39,6 +39,13 @@ import com.carpio.radio.ui.screens.MiniPlayer
 import com.carpio.radio.ui.screens.PlayerContent
 import com.carpio.radio.ui.screens.SettingsScreen
 import com.carpio.radio.ui.theme.RadioTheme
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.TextView
+import com.carpio.radio.data.Song
+import com.carpio.radio.ui.screens.SongsScreen
 import org.junit.Rule
 import org.junit.Test
 
@@ -67,7 +74,7 @@ class ScreensTest {
                     navigationIcon = { BrandMark(36.dp, Modifier.padding(start = 12.dp, end = 4.dp)) },
                     title = {
                         Row(verticalAlignment = Alignment.Bottom) {
-                            Text("Radio Carpio")
+                            Text("CarpioFM")
                             Spacer(Modifier.width(6.dp))
                             Text("v0.1", style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
@@ -139,5 +146,44 @@ class ScreensTest {
                     androidx.compose.foundation.layout.PaddingValues(top = 32.dp))
             }
         }
+    }
+
+    @Test fun songs() = paparazzi.snapshot {
+        val now = 1_766_000_000_000L
+        RadioTheme {
+            Surface(Modifier.fillMaxSize()) {
+                SongsScreen(
+                    songs = listOf(
+                        Song("DUA LIPA - HOUDINI", "preset:los40", "LOS40", now - 5 * 60_000),
+                        Song("Aitana - Las Babys", "preset:los40", "LOS40", now - 9 * 60_000),
+                        Song("ESTOPA - LA RAJA DE TU FALDA", "preset:cadena100", "Cadena 100", now - 40 * 60_000),
+                        Song("Queen - Don't Stop Me Now", "preset:rockfm", "Rock FM", now - 26 * 3_600_000),
+                    ),
+                    onRemove = {},
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 24.dp),
+                    now = now,
+                )
+            }
+        }
+    }
+
+    @Test fun widget() {
+        val ctx = paparazzi.context
+        val density = ctx.resources.displayMetrics.density
+        val frame = FrameLayout(ctx).apply { setPadding((16 * density).toInt(), (16 * density).toInt(), 0, 0) }
+        val w = LayoutInflater.from(ctx).inflate(R.layout.widget_radio, frame, false)
+        w.layoutParams = FrameLayout.LayoutParams((340 * density).toInt(), (150 * density).toInt())
+        w.findViewById<TextView>(R.id.now_name).text = "LOS40"
+        w.findViewById<TextView>(R.id.now_song).text = "DUA LIPA - HOUDINI"
+        fun logo() = android.graphics.drawable.LayerDrawable(
+            arrayOf(ctx.getDrawable(R.drawable.ic_launcher_background), ctx.getDrawable(R.drawable.ic_launcher_foreground)),
+        )
+        w.findViewById<ImageView>(R.id.now_logo).setImageDrawable(logo())
+        w.findViewById<ImageView>(R.id.btn_toggle).setImageResource(R.drawable.ic_widget_pause)
+        listOf(R.id.fav1, R.id.fav2, R.id.fav3, R.id.fav4).forEach {
+            w.findViewById<ImageView>(it).setImageDrawable(logo())
+        }
+        frame.addView(w)
+        paparazzi.snapshot(frame)
     }
 }

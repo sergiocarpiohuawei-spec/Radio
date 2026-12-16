@@ -148,7 +148,7 @@ fun UpdateDialog(initial: UpdateInfo?, onDismiss: () -> Unit) {
                         if (!Updater.canInstall(context)) {
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "La primera vez Android te pedirá permitir instalar apps desde Radio Carpio. " +
+                                "La primera vez Android te pedirá permitir instalar apps desde CarpioFM. " +
                                     "Actívalo, vuelve atrás y pulsa Instalar otra vez.",
                                 style = MaterialTheme.typography.bodySmall,
                             )

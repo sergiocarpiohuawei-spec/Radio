@@ -25,12 +25,38 @@ data class AlarmConfig(
     val stationId: String? = null,
 )
 
+/** Canción que sonó en una emisora (según el título que envía la propia emisora). */
+@Serializable
+data class Song(
+    val title: String,
+    val stationId: String,
+    val stationName: String,
+    val time: Long,
+) {
+    /** "ARTISTA - TÍTULO" → par (artista, título); si no, null. */
+    val parts: Pair<String, String>?
+        get() = splitSong(title)
+}
+
+/** Las emisoras envían "Artista - Canción"; lo demás (programas, anuncios) no se guarda. */
+fun splitSong(raw: String?): Pair<String, String>? {
+    val t = raw?.trim() ?: return null
+    val i = t.indexOf(" - ")
+    if (i <= 0) return null
+    val artist = t.substring(0, i).trim()
+    val song = t.substring(i + 3).trim()
+    if (artist.length < 2 || song.length < 2) return null
+    if (!artist.any { it.isLetter() } || !song.any { it.isLetter() }) return null
+    return artist to song
+}
+
 @Serializable
 private data class Saved(
     val favorites: List<Station> = Presets.all,
     val recents: List<Station> = emptyList(),
     val alarm: AlarmConfig = AlarmConfig(),
     val lastSeenVersion: String? = null,
+    val songs: List<Song> = emptyList(),
 )
 
 @Serializable
@@ -61,6 +87,10 @@ object Repository {
     private val _alarm = MutableStateFlow(AlarmConfig())
     val alarm: StateFlow<AlarmConfig> = _alarm.asStateFlow()
 
+    private val _songs = MutableStateFlow<List<Song>>(emptyList())
+    /** Canciones escuchadas, la más reciente primero. */
+    val songs: StateFlow<List<Song>> = _songs.asStateFlow()
+
     var lastSeenVersion: String? = null
         private set
 
@@ -69,6 +99,7 @@ object Repository {
     private val known = mutableMapOf<String, Station>()
 
     private const val MAX_RECENTS = 12
+    private const val MAX_SONGS = 300
     private const val CATALOG_MAX_AGE = 3L * 24 * 60 * 60 * 1000
 
     fun init(context: Context) {
@@ -79,6 +110,7 @@ object Repository {
         _recents.value = saved.recents
         _alarm.value = saved.alarm
         lastSeenVersion = saved.lastSeenVersion
+        _songs.value = saved.songs
         scope.launch {
             val cat = runCatching { json.decodeFromString<SavedCatalog>(catalogFile.readText()) }.getOrNull()
             if (cat != null) {
@@ -90,7 +122,7 @@ object Repository {
     }
 
     private fun save() {
-        val snapshot = Saved(_favorites.value, _recents.value, _alarm.value, lastSeenVersion)
+        val snapshot = Saved(_favorites.value, _recents.value, _alarm.value, lastSeenVersion, _songs.value)
         scope.launch {
             synchronized(this@Repository) {
                 val tmp = File(stateFile.path + ".tmp")
@@ -98,6 +130,29 @@ object Repository {
                 tmp.renameTo(stateFile)
             }
         }
+    }
+
+    // ---------- Canciones escuchadas ----------
+
+    /** Guarda la canción si es nueva (la emisora repite el título varias veces mientras suena). */
+    fun addSong(title: String, station: Station, now: Long = System.currentTimeMillis()): Boolean {
+        if (splitSong(title) == null) return false
+        val clean = title.trim()
+        val last = _songs.value.firstOrNull { it.stationId == station.id }
+        if (last != null && last.title.equals(clean, ignoreCase = true)) return false
+        _songs.update { (listOf(Song(clean, station.id, station.name, now)) + it).take(MAX_SONGS) }
+        save()
+        return true
+    }
+
+    fun removeSong(song: Song) {
+        _songs.update { list -> list.filterNot { it == song } }
+        save()
+    }
+
+    fun clearSongs() {
+        _songs.value = emptyList()
+        save()
     }
 
     // ---------- Búsqueda de emisoras ----------

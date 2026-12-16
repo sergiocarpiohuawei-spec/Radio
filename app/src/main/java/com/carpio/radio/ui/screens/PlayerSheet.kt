@@ -1,5 +1,7 @@
 package com.carpio.radio.ui.screens
 
+import com.carpio.radio.data.splitSong
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import com.carpio.radio.ui.rememberLogoColors
@@ -190,6 +192,10 @@ fun PlayerContent(
             maxLines = 1,
             modifier = Modifier.widthIn(max = 320.dp).basicMarquee(),
         )
+        if (splitSong(ui.nowPlaying) != null) {
+            Spacer(Modifier.height(8.dp))
+            SongSearchButtons(ui.nowPlaying!!)
+        }
         if (castDevice != null) {
             Spacer(Modifier.height(12.dp))
             AssistChip(

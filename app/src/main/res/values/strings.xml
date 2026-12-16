@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Radio Carpio</string>
+    <string name="app_name">CarpioFM</string>
+    <string name="widget_description">Lo que suena, play y pausa, y tus 4 primeras favoritas</string>
 </resources>

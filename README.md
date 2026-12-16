@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/logo.png" width="128" alt="Radio Carpio"></p>
+<p align="center"><img src="docs/logo.png" width="128" alt="CarpioFM"></p>
 
-# Radio Carpio
+# CarpioFM
 
 Radio en directo para Android, sin anuncios ni ventanas que interrumpan.
 
@@ -24,7 +24,7 @@ Radio en directo para Android, sin anuncios ni ventanas que interrumpan.
 ## Publicar una versión nueva
 
 1. Añade la versión arriba del todo en `CHANGELOG.md` (`## 0.4 — fecha` y una lista de novedades) y sube la versión en `app/build.gradle.kts`.
-2. Compila el APK firmado con la clave de Radio Carpio (`./gradlew assembleRelease` con `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS=radiocarpio` y `KEY_PASSWORD`).
+2. Compila el APK firmado con la clave de la app (`./gradlew assembleRelease` con `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS=radiocarpio` y `KEY_PASSWORD`).
 3. Ejecuta `python3 tools/publicar.py`: copia el APK a `apk/RadioCarpio.apk` y regenera `version.json`.
 4. Sube los cambios a `main`. La app lee `version.json` y ofrece la actualización con las novedades acumuladas.
 

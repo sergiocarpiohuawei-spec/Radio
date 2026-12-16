@@ -1,8 +1,19 @@
 {
-  "versionCode": 600,
-  "versionName": "0.6",
+  "versionCode": 700,
+  "versionName": "0.7",
   "apk": "apk/RadioCarpio.apk",
   "history": [
+    {
+      "code": 700,
+      "name": "0.7",
+      "notes": [
+        "La app pasa a llamarse CarpioFM.",
+        "Nuevo widget para la pantalla de inicio: lo que suena, play/pausa y tus 4 primeras favoritas a un toque.",
+        "Nueva sección «Canciones» (icono ♫ arriba): guarda las canciones que dicen las emisoras, con botones para buscarlas en Spotify o YouTube.",
+        "En el reproductor, si suena una canción, botones para buscarla en Spotify o YouTube.",
+        "Ahora se ve bien el título de la canción que envía la emisora."
+      ]
+    },
     {
       "code": 600,
       "name": "0.6",

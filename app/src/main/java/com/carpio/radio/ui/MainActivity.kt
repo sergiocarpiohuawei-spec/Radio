@@ -27,11 +27,13 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +72,7 @@ import com.carpio.radio.ui.screens.MiniPlayer
 import com.carpio.radio.ui.screens.PlayerSheet
 import com.carpio.radio.ui.screens.RadioNotFoundDialog
 import com.carpio.radio.ui.screens.SettingsScreen
+import com.carpio.radio.ui.screens.SongsScreen
 import com.carpio.radio.ui.screens.UpdateDialog
 import com.carpio.radio.ui.screens.WhatsNewDialog
 import com.carpio.radio.ui.theme.RadioTheme
@@ -136,6 +139,9 @@ private fun RadioApp(connection: PlayerConnection) {
 
     var tab by rememberSaveable { mutableStateOf(0) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    var songsPage by rememberSaveable { mutableStateOf(false) }
+    val songs by Repository.songs.collectAsState()
+    var clearSongs by remember { mutableStateOf(false) }
     var editMode by rememberSaveable { mutableStateOf(false) }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var addDialog by remember { mutableStateOf(false) }
@@ -162,8 +168,8 @@ private fun RadioApp(connection: PlayerConnection) {
         message?.let { snackbar.showSnackbar(it); PlaybackEvents.message.value = null }
     }
 
-    BackHandler(enabled = settings || editMode) {
-        if (editMode) editMode = false else settings = false
+    BackHandler(enabled = settings || songsPage || editMode) {
+        if (editMode) editMode = false else { settings = false; songsPage = false }
     }
 
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
@@ -174,14 +180,15 @@ private fun RadioApp(connection: PlayerConnection) {
             TopAppBar(
                 scrollBehavior = scroll,
                 navigationIcon = {
-                    if (settings) IconButton(onClick = { settings = false }) {
+                    if (settings || songsPage) IconButton(onClick = { settings = false; songsPage = false }) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver")
                     } else BrandMark(36.dp, Modifier.padding(start = 12.dp, end = 4.dp))
                 },
                 title = {
                     if (settings) Text("Ajustes")
+                    else if (songsPage) Text("Canciones")
                     else Row(verticalAlignment = Alignment.Bottom) {
-                        Text("Radio Carpio")
+                        Text("CarpioFM")
                         Spacer(Modifier.width(6.dp))
                         Text(
                             "v${Updater.currentVersion}",
@@ -194,22 +201,25 @@ private fun RadioApp(connection: PlayerConnection) {
                 actions = {
                     if (editMode && !settings) {
                         TextButton(onClick = { editMode = false }) { Text("Hecho") }
+                    } else if (songsPage) {
+                        if (songs.isNotEmpty()) TextButton(onClick = { clearSongs = true }) { Text("Borrar todo") }
                     } else if (!settings) {
                         CastButton()
+                        IconButton(onClick = { songsPage = true }) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Canciones escuchadas") }
                         IconButton(onClick = { settings = true }) { Icon(Icons.Rounded.Settings, "Ajustes") }
                     }
                 },
             )
         },
         floatingActionButton = {
-            if (!settings && tab == 1) ExtendedFloatingActionButton(
+            if (!settings && !songsPage && tab == 1) ExtendedFloatingActionButton(
                 onClick = { addDialog = true },
                 icon = { Icon(Icons.Rounded.Add, null) },
                 text = { Text("Añadir") },
             )
         },
         bottomBar = {
-            if (!settings) Column {
+            if (!settings && !songsPage) Column {
                 MiniPlayer(ui, onOpen = { playerOpen = true }, onToggle = connection::togglePlay)
                 NavigationBar {
                     NavigationBarItem(
@@ -240,6 +250,8 @@ private fun RadioApp(connection: PlayerConnection) {
                 onRefreshCatalog = { Repository.refreshCatalog(force = true) },
                 contentPadding = padding,
             )
+        } else if (songsPage) {
+            SongsScreen(songs = songs, onRemove = Repository::removeSong, contentPadding = padding)
         } else Crossfade(targetState = tab, label = "tabs") { t ->
             when (t) {
                 0 -> FavoritesScreen(
@@ -283,6 +295,14 @@ private fun RadioApp(connection: PlayerConnection) {
             }
         }
     }
+
+    if (clearSongs) AlertDialog(
+        onDismissRequest = { clearSongs = false },
+        title = { Text("¿Borrar todas las canciones?") },
+        text = { Text("Se vaciará la lista de canciones escuchadas.") },
+        confirmButton = { TextButton(onClick = { Repository.clearSongs(); clearSongs = false }) { Text("Borrar") } },
+        dismissButton = { TextButton(onClick = { clearSongs = false }) { Text("Cancelar") } },
+    )
 
     if (playerOpen && ui.station != null) PlayerSheet(
         ui = ui,

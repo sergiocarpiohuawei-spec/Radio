@@ -1,4 +1,11 @@
-# Novedades de Radio Carpio
+# Novedades de CarpioFM
+
+## 0.7 — 16/12/2026
+- La app pasa a llamarse CarpioFM.
+- Nuevo widget para la pantalla de inicio: lo que suena, play/pausa y tus 4 primeras favoritas a un toque.
+- Nueva sección «Canciones» (icono ♫ arriba): guarda las canciones que dicen las emisoras, con botones para buscarlas en Spotify o YouTube.
+- En el reproductor, si suena una canción, botones para buscarla en Spotify o YouTube.
+- Ahora se ve bien el título de la canción que envía la emisora.
 
 ## 0.6 — 16/12/2026
 - Logo nuevo: radio blanca sobre un degradado de coral, morado y ámbar.

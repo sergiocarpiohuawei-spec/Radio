@@ -91,7 +91,7 @@ fun SettingsScreen(
                 BrandMark(56.dp)
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Radio Carpio", style = MaterialTheme.typography.titleLarge)
+                    Text("CarpioFM", style = MaterialTheme.typography.titleLarge)
                     Text(
                         "Versión ${Updater.currentVersion}",
                         style = MaterialTheme.typography.bodyMedium,
