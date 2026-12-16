@@ -9,6 +9,22 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.carpio.radio.ui.theme.Accent
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.activity.SystemBarStyle
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -85,12 +101,22 @@ class MainActivity : FragmentActivity() {
     private lateinit var connection: PlayerConnection
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // Siempre oscuro, como CarpioTV: iconos claros en las barras del sistema.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         connection = PlayerConnection(this)
         // Inicia Cast pronto para que el botón encuentre los dispositivos.
         runCatching { CastContext.getSharedInstance(this) }
-        setContent { RadioTheme { RadioApp(connection) } }
+        setContent {
+            RadioTheme {
+                // Arranque: logo animado ~1 s, como en CarpioTV.
+                var splash by rememberSaveable { mutableStateOf(savedInstanceState == null) }
+                if (splash) Splash { splash = false } else RadioApp(connection)
+            }
+        }
     }
 
     override fun onStart() {
@@ -177,24 +203,26 @@ private fun RadioApp(connection: PlayerConnection) {
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
+            Column {
             TopAppBar(
                 scrollBehavior = scroll,
                 navigationIcon = {
                     if (settings || songsPage) IconButton(onClick = { settings = false; songsPage = false }) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver")
-                    } else BrandMark(36.dp, Modifier.padding(start = 12.dp, end = 4.dp))
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Atrás")
+                    }
                 },
                 title = {
-                    if (settings) Text("Ajustes")
-                    else if (songsPage) Text("Canciones")
-                    else Row(verticalAlignment = Alignment.Bottom) {
-                        Text("CarpioFM")
-                        Spacer(Modifier.width(6.dp))
+                    if (settings || songsPage) Row(verticalAlignment = Alignment.CenterVertically) {
+                        AppBrand(showName = false)
+                        Text("  " + if (settings) "Ajustes" else "Canciones")
+                    }
+                    // Como en CarpioTV: versión debajo del logo, alineada a la derecha (termina donde acaba "FM")
+                    else Column(Modifier.width(IntrinsicSize.Max).padding(start = 8.dp)) {
+                        AppBrand()
                         Text(
-                            "v${Updater.currentVersion}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 3.dp),
+                            "v${Updater.currentVersion}", Modifier.align(Alignment.End),
+                            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                            maxLines = 1, softWrap = false, fontSize = 11.sp, lineHeight = 12.sp,
                         )
                     }
                 },
@@ -210,6 +238,8 @@ private fun RadioApp(connection: PlayerConnection) {
                     }
                 },
             )
+            TopDivider()
+            }
         },
         floatingActionButton = {
             if (!settings && !songsPage && tab == 1) ExtendedFloatingActionButton(
@@ -369,6 +399,31 @@ private fun UpdateBanner(version: String, onClick: () -> Unit) {
                 Text("Versión $version disponible", style = MaterialTheme.typography.titleSmall)
                 Text("Toca para ver las novedades e instalar", style = MaterialTheme.typography.bodySmall)
             }
+        }
+    }
+}
+
+@Composable
+private fun Splash(done: () -> Unit) {
+    val scale = remember { Animatable(0.6f) }
+    val alpha = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        launch { alpha.animateTo(1f, tween(450)) }
+        scale.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 300f))
+        delay(450)
+        alpha.animateTo(0f, tween(220))
+        done()
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value; this.alpha = alpha.value },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BrandMark(110.dp, Modifier.shadow(40.dp, RoundedCornerShape(26.dp), spotColor = Accent))
+            Text(
+                "CARPIOFM", Modifier.padding(top = 16.dp), color = Color.White,
+                fontSize = 20.sp, letterSpacing = 4.sp, fontWeight = FontWeight.ExtraBold,
+            )
         }
     }
 }

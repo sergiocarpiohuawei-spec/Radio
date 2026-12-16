@@ -1,5 +1,12 @@
 # Novedades de CarpioFM
 
+## 0.8 — 16/12/2026
+- Nuevo aspecto igual que CarpioTV: fondo oscuro con detalles en rojo.
+- Logo nuevo a juego con el de CarpioTV: radio roja sobre negro y «CarpioFM».
+- Arriba se ve el logo con «Carpio» y «FM» en rojo, la versión debajo y una línea roja bajo la barra.
+- Animación del logo al abrir la app.
+- El widget también pasa a oscuro con el botón rojo.
+
 ## 0.7 — 16/12/2026
 - La app pasa a llamarse CarpioFM.
 - Nuevo widget para la pantalla de inicio: lo que suena, play/pausa y tus 4 primeras favoritas a un toque.

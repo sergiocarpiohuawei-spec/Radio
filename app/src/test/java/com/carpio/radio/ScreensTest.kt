@@ -70,14 +70,13 @@ class ScreensTest {
     private fun Chrome(tab: Int, content: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit) {
         Scaffold(
             topBar = {
+                Column {
                 TopAppBar(
-                    navigationIcon = { BrandMark(36.dp, Modifier.padding(start = 12.dp, end = 4.dp)) },
                     title = {
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text("CarpioFM")
-                            Spacer(Modifier.width(6.dp))
-                            Text("v0.1", style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
+                        Column(Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).padding(start = 8.dp)) {
+                            com.carpio.radio.ui.AppBrand()
+                            Text("v0.8", Modifier.align(Alignment.End), style = MaterialTheme.typography.bodySmall,
+                                color = androidx.compose.ui.graphics.Color.Gray, fontSize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp))
                         }
                     },
                     actions = {
@@ -85,6 +84,8 @@ class ScreensTest {
                         IconButton(onClick = {}) { Icon(Icons.Rounded.Settings, null) }
                     },
                 )
+                com.carpio.radio.ui.TopDivider()
+                }
             },
             bottomBar = {
                 Column {

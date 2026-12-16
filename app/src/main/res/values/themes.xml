@@ -1,17 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.RadioCarpio" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="colorPrimary">#F0444E</item>
-        <item name="colorAccent">#F0444E</item>
+    <!-- Mismo aspecto que CarpioTV: siempre oscuro con acento rojo. -->
+    <style name="Theme.RadioCarpio" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/app_bg</item>
+        <item name="colorPrimary">#E53935</item>
+        <item name="colorAccent">#E53935</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
     <!-- Tema para el botón de Chromecast: necesita colores opacos para calcular el contraste. -->
-    <style name="Theme.RadioCarpio.Cast" parent="Theme.AppCompat.DayNight">
-        <item name="colorPrimary">#F0444E</item>
-        <item name="colorPrimaryDark">#B0186E</item>
-        <item name="colorAccent">#F0444E</item>
+    <style name="Theme.RadioCarpio.Cast" parent="Theme.AppCompat">
+        <item name="colorPrimary">#E53935</item>
+        <item name="colorPrimaryDark">#0E0F13</item>
+        <item name="colorAccent">#E53935</item>
         <item name="android:colorBackground">@color/cast_bg</item>
         <item name="android:windowBackground">@color/cast_bg</item>
     </style>

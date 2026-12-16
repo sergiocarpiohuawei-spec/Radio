@@ -1,41 +1,35 @@
 package com.carpio.radio.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val BrandOrange = Color(0xFFFF8A3D)
-val BrandCoral = Color(0xFFF0444E)
-val BrandMagenta = Color(0xFFB0186E)
-val BrandPurple = Color(0xFF6A11CB)
-val BrandPink = Color(0xFFFC2D7C)
-val BrandGradient = Brush.linearGradient(listOf(BrandPurple, BrandPink))
+/** Mismos colores que CarpioTV: siempre oscuro con acento rojo. */
+val Accent = Color(0xFFE53935)
+val AppBackground = Color(0xFF0E0F13)
+val AppSurface = Color(0xFF1C1F27)
 
-private val LightFallback = lightColorScheme(
-    primary = Color(0xFFC0283A), onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFDAD8), onPrimaryContainer = Color(0xFF410008),
-    secondary = Color(0xFF8E4A5B), tertiary = Color(0xFF9A4A00),
-    background = Color(0xFFFFF8F7), surface = Color(0xFFFFF8F7),
-)
-private val DarkFallback = darkColorScheme(
-    primary = Color(0xFFFFB3B0), onPrimary = Color(0xFF680014),
-    primaryContainer = Color(0xFF920F24), onPrimaryContainer = Color(0xFFFFDAD8),
-    secondary = Color(0xFFFFB1C3), tertiary = Color(0xFFFFB68A),
-    background = Color(0xFF1A1111), surface = Color(0xFF1A1111),
+private val CarpioColors = darkColorScheme(
+    primary = Accent, onPrimary = Color.White,
+    primaryContainer = Accent, onPrimaryContainer = Color.White,
+    secondary = Color(0xFFE6E6E6), onSecondary = Color(0xFF111111),
+    secondaryContainer = Color(0xFF2E323C), onSecondaryContainer = Color.White,
+    tertiary = Color.White,
+    tertiaryContainer = Color(0xFF3A1C1E), onTertiaryContainer = Color.White,
+    background = AppBackground, onBackground = Color.White,
+    surface = AppSurface, onSurface = Color.White,
+    surfaceVariant = Color(0xFF22252D), onSurfaceVariant = Color(0xFFA0A4AE),
+    surfaceContainerLowest = AppBackground, surfaceContainerLow = Color(0xFF16181E),
+    surfaceContainer = AppSurface, surfaceContainerHigh = AppSurface,
+    surfaceContainerHighest = Color(0xFF262A33),
+    outline = Color(0xFF787C86), outlineVariant = Color(0xFF3A3E48),
 )
 
 private val AppTypography = Typography().run {
@@ -57,13 +51,5 @@ private val AppShapes = Shapes(
 
 @Composable
 fun RadioTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val context = LocalContext.current
-    val scheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> DarkFallback
-        else -> LightFallback
-    }
-    MaterialTheme(colorScheme = scheme, typography = AppTypography, shapes = AppShapes, content = content)
+    MaterialTheme(colorScheme = CarpioColors, typography = AppTypography, shapes = AppShapes, content = content)
 }

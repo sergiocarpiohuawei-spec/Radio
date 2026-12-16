@@ -1,8 +1,19 @@
 {
-  "versionCode": 700,
-  "versionName": "0.7",
+  "versionCode": 800,
+  "versionName": "0.8",
   "apk": "apk/RadioCarpio.apk",
   "history": [
+    {
+      "code": 800,
+      "name": "0.8",
+      "notes": [
+        "Nuevo aspecto igual que CarpioTV: fondo oscuro con detalles en rojo.",
+        "Logo nuevo a juego con el de CarpioTV: radio roja sobre negro y «CarpioFM».",
+        "Arriba se ve el logo con «Carpio» y «FM» en rojo, la versión debajo y una línea roja bajo la barra.",
+        "Animación del logo al abrir la app.",
+        "El widget también pasa a oscuro con el botón rojo."
+      ]
+    },
     {
       "code": 700,
       "name": "0.7",

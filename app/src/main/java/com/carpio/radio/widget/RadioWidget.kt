@@ -211,7 +211,7 @@ class RadioWidget : AppWidgetProvider() {
                 canvas.drawBitmap(logo, null, dst, paint)
                 tiles[st.id] = out
             } else {
-                paint.color = Color.parseColor("#8B5CF6")
+                paint.color = Color.parseColor("#E53935")
                 canvas.drawRoundRect(rect, r, r, paint)
                 paint.color = Color.WHITE
                 paint.textSize = size * 0.36f

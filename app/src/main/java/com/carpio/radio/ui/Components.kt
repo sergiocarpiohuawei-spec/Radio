@@ -42,32 +42,39 @@ import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.fillMaxWidth
+import com.carpio.radio.ui.theme.Accent
 import com.carpio.radio.R
 import com.carpio.radio.data.Station
 import com.google.android.gms.cast.framework.CastButtonFactory
 import kotlin.math.absoluteValue
 
-/** Logo de la app dibujado en Compose (degradado + radio). */
+/** Logo de la app (radio roja sobre negro, como el de CarpioTV). */
 @Composable
 fun BrandMark(size: Dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .size(size)
-            .clip(RoundedCornerShape(size * 0.28f))
-    ) {
-        Image(
-            painter = painterResource(R.drawable.ic_launcher_background),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-        )
-        Image(
-            painter = painterResource(R.drawable.ic_launcher_foreground),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = 1.3f, scaleY = 1.3f),
-            contentScale = ContentScale.Crop,
-        )
+    Image(
+        painter = painterResource(R.drawable.ic_brand),
+        contentDescription = "CarpioFM",
+        modifier = modifier.size(size).clip(RoundedCornerShape(size * 0.22f)),
+    )
+}
+
+/** Logo + "Carpio" en blanco y "FM" en rojo, igual que la marca de CarpioTV. */
+@Composable
+fun AppBrand(showName: Boolean = true, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        BrandMark(32.dp)
+        if (showName) {
+            Text(" Carpio", fontWeight = FontWeight.Bold, color = Color.White)
+            Text("FM", fontWeight = FontWeight.Bold, color = Accent)
+        }
     }
+}
+
+/** Línea roja de 3 dp que separa la barra superior del contenido (como en CarpioTV). */
+@Composable
+fun TopDivider() {
+    Box(Modifier.fillMaxWidth().height(3.dp).background(Accent))
 }
 
 /** Logo de una emisora; si no tiene o no carga, recuadro de color con iniciales. */
