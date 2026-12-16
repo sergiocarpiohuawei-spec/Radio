@@ -16,39 +16,43 @@ import okhttp3.Request
 import java.io.File
 
 @Serializable
-private data class GhAsset(
-    val name: String,
-    @SerialName("browser_download_url") val url: String,
-    val size: Long = 0,
-)
+private data class VersionEntry(val code: Int, val name: String, val notes: List<String> = emptyList())
 
 @Serializable
-private data class GhRelease(
-    @SerialName("tag_name") val tag: String,
-    val body: String? = null,
-    val assets: List<GhAsset> = emptyList(),
+private data class VersionFile(
+    val versionCode: Int,
+    val versionName: String,
+    val apk: String = "apk/RadioCarpio.apk",
+    val history: List<VersionEntry> = emptyList(),
 )
 
 data class UpdateInfo(val version: String, val notes: String, val apkUrl: String, val size: Long)
 
-/** Busca versiones nuevas en las Releases del repositorio de GitHub y las instala. */
+/**
+ * Busca versiones nuevas en el propio repositorio (igual que Carpio TV):
+ * version.json dice cuál es la última y apk/RadioCarpio.apk es el instalable.
+ */
 object Updater {
     private val json = Json { ignoreUnknownKeys = true }
+    private val base = "https://raw.githubusercontent.com/${BuildConfig.UPDATE_REPO}/main"
     val currentVersion: String get() = BuildConfig.VERSION_NAME
 
     suspend fun check(): UpdateInfo? = withContext(Dispatchers.IO) {
         val req = Request.Builder()
-            .url("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/latest")
-            .header("Accept", "application/vnd.github+json")
+            .url("$base/version.json?t=${System.currentTimeMillis()}")
+            .header("Cache-Control", "no-cache")
             .build()
-        val release = RadioBrowser.http.newCall(req).execute().use { resp ->
+        val file = RadioBrowser.http.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw RuntimeException("GitHub respondió ${resp.code}")
-            json.decodeFromString<GhRelease>(resp.body!!.string())
+            json.decodeFromString<VersionFile>(resp.body!!.string())
         }
-        val version = release.tag.removePrefix("v").removePrefix("V")
-        val apk = release.assets.firstOrNull { it.name.endsWith(".apk") } ?: return@withContext null
-        if (!isNewer(version, currentVersion)) return@withContext null
-        UpdateInfo(version, release.body?.trim().orEmpty(), apk.url, apk.size)
+        if (file.versionCode <= BuildConfig.VERSION_CODE) return@withContext null
+        // Novedades acumuladas desde la versión instalada, la más nueva primero.
+        val notes = file.history
+            .filter { it.code > BuildConfig.VERSION_CODE }
+            .sortedByDescending { it.code }
+            .joinToString("\n") { e -> "## Versión ${e.name}\n" + e.notes.joinToString("\n") { "- $it" } }
+        UpdateInfo(file.versionName, notes, "$base/${file.apk}?t=${file.versionCode}", 0)
     }
 
     /** "0.10" > "0.9", "1.0.1" > "1.0". */

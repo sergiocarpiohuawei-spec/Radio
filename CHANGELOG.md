@@ -1,5 +1,9 @@
 # Novedades de Radio Carpio
 
+## 0.3 — 16/12/2026
+- Las actualizaciones se descargan directamente del repositorio, igual que en Carpio TV.
+- Al actualizar se muestran todas las novedades desde tu versión, no solo las de la última.
+
 ## 0.2 — 16/12/2026
 - Las miniaturas usan el color de fondo de cada emisora, sin marco blanco.
 - La barra de reproducción y el reproductor se tiñen con el color de la emisora que suena.

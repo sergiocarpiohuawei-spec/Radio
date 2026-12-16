@@ -1,0 +1,43 @@
+{
+  "versionCode": 300,
+  "versionName": "0.3",
+  "apk": "apk/RadioCarpio.apk",
+  "history": [
+    {
+      "code": 300,
+      "name": "0.3",
+      "notes": [
+        "Las actualizaciones se descargan directamente del repositorio, igual que en Carpio TV.",
+        "Al actualizar se muestran todas las novedades desde tu versión, no solo las de la última."
+      ]
+    },
+    {
+      "code": 200,
+      "name": "0.2",
+      "notes": [
+        "Las miniaturas usan el color de fondo de cada emisora, sin marco blanco.",
+        "La barra de reproducción y el reproductor se tiñen con el color de la emisora que suena.",
+        "Buscador más sencillo.",
+        "Nuevo aviso «Radio no encontrada» cuando una emisora no responde, con Reintentar o Buscar otra.",
+        "Botón Parar en la notificación y en la pantalla de bloqueo.",
+        "Botón Desconectar en la notificación cuando envías a un altavoz Chromecast."
+      ]
+    },
+    {
+      "code": 100,
+      "name": "0.1",
+      "notes": [
+        "Primera versión.",
+        "11 emisoras de serie: SER, COPE, Onda Cero, RNE, LOS40, Cadena 100, Europa FM, Rock FM, Kiss FM, Cadena Dial y Radio MARCA.",
+        "Favoritas en cuadrícula de logos: mantén pulsado para reordenar o quitar.",
+        "Explorar: más de 1.700 emisoras españolas con buscador y filtros por zona y género.",
+        "Añadir emisoras a mano pegando su enlace.",
+        "Envío a Chromecast, altavoces Google/Nest y grupos de altavoces.",
+        "Controles en la notificación, la pantalla de bloqueo y Android Auto.",
+        "Si una emisora deja de sonar, la app busca otro enlace sola.",
+        "Temporizador para dormir y despertador con radio.",
+        "Botón para buscar e instalar actualizaciones desde GitHub."
+      ]
+    }
+  ]
+}

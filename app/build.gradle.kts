@@ -6,8 +6,8 @@ plugins {
     id("app.cash.paparazzi")
 }
 
-val appVersionName = System.getenv("VERSION_NAME") ?: "0.2"
-val appVersionCode = (System.getenv("VERSION_CODE") ?: "200").toInt()
+val appVersionName = System.getenv("VERSION_NAME") ?: "0.3"
+val appVersionCode = (System.getenv("VERSION_CODE") ?: "300").toInt()
 
 android {
     namespace = "com.carpio.radio"
@@ -19,7 +19,7 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersionName
-        buildConfigField("String", "UPDATE_REPO", "\"sergiocarpiohuawei-spec/radio\"")
+        buildConfigField("String", "UPDATE_REPO", "\"sergiocarpiohuawei-spec/Radio\"")
     }
 
     signingConfigs {
