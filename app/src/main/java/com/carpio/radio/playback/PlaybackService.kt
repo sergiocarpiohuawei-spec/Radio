@@ -22,6 +22,9 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import androidx.media3.session.CommandButton
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import androidx.media3.session.DefaultMediaNotificationProvider
 import com.carpio.radio.R
 import com.carpio.radio.data.Repository
@@ -175,6 +178,7 @@ class PlaybackService : MediaLibraryService() {
         active = target
         PlaybackEvents.casting.value = forCast
         session.player = RadioPlayer(target)
+        session.setCustomLayout(customLayout())
         attempts.clear()
         if (items.isNotEmpty()) {
             target.setMediaItems(items, index.coerceAtMost(items.lastIndex), C.TIME_UNSET)
@@ -206,7 +210,10 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_READY) PlaybackEvents.message.value = null
+            if (playbackState == Player.STATE_READY) {
+                PlaybackEvents.message.value = null
+                PlaybackEvents.notFound.value = null
+            }
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -258,15 +265,19 @@ class PlaybackService : MediaLibraryService() {
             playAlarmTone()
             return
         }
-        if (rounds > 6) {
+        if (rounds > 2) {
             Repository.markBroken(st.id)
-            PlaybackEvents.message.value = "${st.name} no responde ahora mismo. Prueba más tarde u otra emisora."
             retryRounds.remove(st.id)
+            attempts.remove(st.id)
+            refreshed.remove(st.id)
+            player.stop()
+            PlaybackEvents.message.value = null
+            PlaybackEvents.notFound.value = Repository.find(st.id) ?: st
             return
         }
         PlaybackEvents.message.value = "Reconectando ${st.name}…"
         scope.launch {
-            delay(5_000L * rounds)
+            delay(3_000L * rounds)
             if (active === player && player.currentMediaItem?.mediaId == st.id) {
                 attempts[st.id] = 0
                 val fresh = Repository.find(st.id) ?: st
@@ -323,6 +334,33 @@ class PlaybackService : MediaLibraryService() {
     // ---------------- Android Auto y otros controladores ----------------
 
     private val callback = object : MediaLibrarySession.Callback {
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                .add(CMD_STOP)
+                .add(CMD_DISCONNECT)
+                .build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(commands)
+                .setCustomLayout(customLayout())
+                .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            when (customCommand.customAction) {
+                CMD_STOP.customAction -> stopAll()
+                CMD_DISCONNECT.customAction -> disconnectCast()
+            }
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
@@ -409,7 +447,37 @@ class PlaybackService : MediaLibraryService() {
         )
         .build()
 
+    private fun customLayout(): ImmutableList<CommandButton> {
+        val stop = CommandButton.Builder()
+            .setDisplayName("Parar")
+            .setIconResId(R.drawable.ic_stop)
+            .setSessionCommand(CMD_STOP)
+            .build()
+        if (active === exo) return ImmutableList.of(stop)
+        val disconnect = CommandButton.Builder()
+            .setDisplayName("Desconectar")
+            .setIconResId(R.drawable.ic_cast_disconnect)
+            .setSessionCommand(CMD_DISCONNECT)
+            .build()
+        return ImmutableList.of(stop, disconnect)
+    }
+
+    /** Para la radio y quita la notificación. */
+    private fun stopAll() {
+        SleepTimer.cancel()
+        PlaybackEvents.alarmRinging.value = false
+        active.stop()
+        active.clearMediaItems()
+    }
+
+    /** Corta el envío al altavoz Chromecast. */
+    private fun disconnectCast() {
+        runCatching { CastContext.getSharedInstance(this).sessionManager.endCurrentSession(true) }
+    }
+
     companion object {
+        private val CMD_STOP = SessionCommand("com.carpio.radio.STOP", Bundle.EMPTY)
+        private val CMD_DISCONNECT = SessionCommand("com.carpio.radio.DISCONNECT", Bundle.EMPTY)
         private const val ROOT = "root"
         private const val FAVORITES = "favorites"
         private const val RECENTS = "recents"

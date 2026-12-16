@@ -6,8 +6,8 @@ plugins {
     id("app.cash.paparazzi")
 }
 
-val appVersionName = System.getenv("VERSION_NAME") ?: "0.1"
-val appVersionCode = (System.getenv("VERSION_CODE") ?: "100").toInt()
+val appVersionName = System.getenv("VERSION_NAME") ?: "0.2"
+val appVersionCode = (System.getenv("VERSION_CODE") ?: "200").toInt()
 
 android {
     namespace = "com.carpio.radio"
@@ -77,6 +77,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.9.0")
     implementation("sh.calvin.reorderable:reorderable:2.4.3")
+    implementation("androidx.palette:palette-ktx:1.0.0")
     testImplementation("junit:junit:4.13.2")
 }
 

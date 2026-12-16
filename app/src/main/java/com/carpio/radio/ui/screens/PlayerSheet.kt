@@ -1,6 +1,8 @@
 package com.carpio.radio.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import com.carpio.radio.ui.rememberLogoColors
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -68,9 +70,12 @@ import kotlinx.coroutines.delay
 fun MiniPlayer(ui: PlayerUi, onOpen: () -> Unit, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val st = ui.station ?: return
     val scheme = MaterialTheme.colorScheme
+    val logo = rememberLogoColors(st.favicon)
+    val container by animateColorAsState(logo?.accent ?: scheme.secondaryContainer, label = "mini")
+    val onContainer = logo?.onAccent ?: scheme.onSecondaryContainer
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = scheme.secondaryContainer,
+        color = container,
         tonalElevation = 2.dp,
         shadowElevation = 6.dp,
         modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clickable(onClick = onOpen),
@@ -85,17 +90,23 @@ fun MiniPlayer(ui: PlayerUi, onOpen: () -> Unit, onToggle: () -> Unit, modifier:
                     Text(
                         st.name, style = MaterialTheme.typography.titleMedium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = scheme.onSecondaryContainer,
+                        color = onContainer,
                     )
                     Text(
                         ui.nowPlaying ?: if (ui.isBuffering) "Conectando…" else "En directo",
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = scheme.onSecondaryContainer.copy(alpha = 0.75f),
+                        color = onContainer.copy(alpha = 0.8f),
                     )
                 }
-                if (ui.isPlaying) Equalizer(scheme.primary, Modifier.padding(end = 8.dp))
-                FilledIconButton(onClick = onToggle, modifier = Modifier.size(48.dp)) {
+                if (ui.isPlaying) Equalizer(onContainer, Modifier.padding(end = 8.dp))
+                FilledIconButton(
+                    onClick = onToggle, modifier = Modifier.size(48.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (logo != null) onContainer else scheme.primary,
+                        contentColor = if (logo != null) container else scheme.onPrimary,
+                    ),
+                ) {
                     Icon(if (ui.isPlaying || ui.isBuffering) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Reproducir o pausar")
                 }
             }
@@ -150,10 +161,12 @@ fun PlayerContent(
 ) {
     val st = ui.station ?: return
     val scheme = MaterialTheme.colorScheme
+    val logo = rememberLogoColors(st.favicon)
+    val tint by animateColorAsState(logo?.accent ?: scheme.primaryContainer, label = "tint")
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(scheme.surface, scheme.primaryContainer.copy(alpha = 0.35f))))
+            .background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.55f), scheme.surface)))
             .navigationBarsPadding()
             .padding(horizontal = 28.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -194,7 +207,10 @@ fun PlayerContent(
                 FilledIconButton(
                     onClick = onToggle, modifier = Modifier.size(88.dp),
                     shape = CircleShape,
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = scheme.primary),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = logo?.accent ?: scheme.primary,
+                    contentColor = logo?.onAccent ?: scheme.onPrimary,
+                ),
                 ) {
                     Icon(
                         if (ui.isPlaying || ui.isBuffering) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,

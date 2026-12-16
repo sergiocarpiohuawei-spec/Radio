@@ -1,5 +1,13 @@
 # Novedades de Radio Carpio
 
+## 0.2 — 16/12/2026
+- Las miniaturas usan el color de fondo de cada emisora, sin marco blanco.
+- La barra de reproducción y el reproductor se tiñen con el color de la emisora que suena.
+- Buscador más sencillo.
+- Nuevo aviso «Radio no encontrada» cuando una emisora no responde, con Reintentar o Buscar otra.
+- Botón Parar en la notificación y en la pantalla de bloqueo.
+- Botón Desconectar en la notificación cuando envías a un altavoz Chromecast.
+
 ## 0.1 — 16/12/2026
 - Primera versión.
 - 11 emisoras de serie: SER, COPE, Onda Cero, RNE, LOS40, Cadena 100, Europa FM, Rock FM, Kiss FM, Cadena Dial y Radio MARCA.

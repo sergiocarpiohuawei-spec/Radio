@@ -19,6 +19,8 @@ object SleepTimer {
 /** Mensajes del servicio para la interfaz (errores de reproducción, avisos de Chromecast). */
 object PlaybackEvents {
     val message = MutableStateFlow<String?>(null)
+    /** Emisora que no se ha podido conectar: la interfaz muestra el aviso "Radio no encontrada". */
+    val notFound = MutableStateFlow<Station?>(null)
     /** true mientras está sonando el despertador. */
     val alarmRinging = MutableStateFlow(false)
     /** true cuando se está enviando a un dispositivo Cast. */

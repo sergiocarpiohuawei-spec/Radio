@@ -2,6 +2,7 @@ package com.carpio.radio.ui.screens
 
 import android.content.Context
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -287,6 +288,34 @@ object StreamCheck {
         RadioBrowser.http.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (r.isSuccessful) r.body?.string() else null
         }
+}
+
+/** Aviso cuando una emisora no se puede conectar tras probar todos sus enlaces. */
+@Composable
+fun RadioNotFoundDialog(
+    station: com.carpio.radio.data.Station,
+    onRetry: () -> Unit,
+    onSearchOther: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { com.carpio.radio.ui.StationLogo(station, 56.dp) },
+        title = { Text("Radio no encontrada") },
+        text = {
+            Text(
+                "No consigo conectar con ${station.name}. He probado todos sus enlaces y buscado uno nuevo, " +
+                    "pero ahora mismo no responde. Puede que no esté emitiendo o que haya cambiado de dirección."
+            )
+        },
+        confirmButton = { Button(onClick = onRetry) { Text("Reintentar") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onSearchOther) { Text("Buscar otra") }
+                TextButton(onClick = onDismiss) { Text("Cerrar") }
+            }
+        },
+    )
 }
 
 fun Context.versionLabel(): String = "Versión ${Updater.currentVersion}"

@@ -124,6 +124,14 @@ class ScreensTest {
         }
     }
 
+    @Test fun notFound() = paparazzi.snapshot {
+        RadioTheme {
+            Surface(Modifier.fillMaxSize()) {
+                com.carpio.radio.ui.screens.RadioNotFoundDialog(favs[4], {}, {}, {})
+            }
+        }
+    }
+
     @Test fun settings() = paparazzi.snapshot {
         RadioTheme {
             Surface(Modifier.fillMaxSize()) {

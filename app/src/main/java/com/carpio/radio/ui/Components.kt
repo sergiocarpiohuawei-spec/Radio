@@ -81,8 +81,9 @@ fun StationLogo(station: Station, size: Dp, shape: Shape = RoundedCornerShape(si
                 loading = { Initials(station.name) },
                 error = { Initials(station.name) },
                 success = {
+                    val bg = rememberLogoColors(station.favicon)?.background ?: Color.White
                     this.SubcomposeAsyncImageContent(
-                        Modifier.fillMaxSize().background(Color.White).padding(size * 0.08f)
+                        Modifier.fillMaxSize().background(bg).padding(size * 0.08f)
                     )
                 },
             )

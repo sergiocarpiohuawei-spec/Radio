@@ -68,6 +68,7 @@ import com.carpio.radio.ui.screens.ExploreScreen
 import com.carpio.radio.ui.screens.FavoritesScreen
 import com.carpio.radio.ui.screens.MiniPlayer
 import com.carpio.radio.ui.screens.PlayerSheet
+import com.carpio.radio.ui.screens.RadioNotFoundDialog
 import com.carpio.radio.ui.screens.SettingsScreen
 import com.carpio.radio.ui.screens.UpdateDialog
 import com.carpio.radio.ui.screens.WhatsNewDialog
@@ -129,6 +130,7 @@ private fun RadioApp(connection: PlayerConnection) {
     val catalogError by Repository.catalogError.collectAsState()
     val alarm by Repository.alarm.collectAsState()
     val message by PlaybackEvents.message.collectAsState()
+    val notFound by PlaybackEvents.notFound.collectAsState()
     val castDevice by PlaybackEvents.castDevice.collectAsState()
     val sleepEndAt by SleepTimer.endAt.collectAsState()
 
@@ -302,6 +304,22 @@ private fun RadioApp(connection: PlayerConnection) {
             connection.play(st, Repository.favorites.value)
         },
     )
+    notFound?.let { st ->
+        RadioNotFoundDialog(
+            station = st,
+            onRetry = {
+                PlaybackEvents.notFound.value = null
+                connection.play(st, if (Repository.isFavorite(st.id)) Repository.favorites.value else emptyList())
+            },
+            onSearchOther = {
+                PlaybackEvents.notFound.value = null
+                settings = false
+                playerOpen = false
+                tab = 1
+            },
+            onDismiss = { PlaybackEvents.notFound.value = null },
+        )
+    }
     if (updateDialog) UpdateDialog(availableUpdate) { updateDialog = false }
     if (whatsNew) {
         val current = changelog.filter { it.version == Updater.currentVersion }
