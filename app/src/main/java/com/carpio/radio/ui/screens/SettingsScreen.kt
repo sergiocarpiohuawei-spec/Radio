@@ -17,6 +17,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
+import com.carpio.radio.data.Repository
+import com.carpio.radio.playback.BluetoothReceiver
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Radio
@@ -109,6 +118,8 @@ fun SettingsScreen(
                 TextButton(onClick = onShowChangelog) { Text("Novedades") }
             }
         }
+
+        SoundCard()
 
         // ---- Despertador ----
         SettingsCard {
@@ -220,6 +231,52 @@ fun SettingsScreen(
     if (timeDialog) TimeDialog(alarm.hour, alarm.minute, onDismiss = { timeDialog = false }) { h, m ->
         onAlarmChange(alarm.copy(hour = h, minute = m, enabled = true))
         timeDialog = false
+    }
+}
+
+/** Volumen igualado y arranque con Bluetooth. */
+@Composable
+private fun SoundCard() {
+    val context = LocalContext.current
+    val sound by Repository.sound.collectAsState()
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) Repository.setSound(Repository.sound.value.copy(bluetoothAutoPlay = true))
+    }
+    SettingsCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Text("Sonido", style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.height(8.dp))
+        SwitchRow(
+            title = "Volumen igualado",
+            text = "Todas las emisoras suenan parecido de alto, sin tener que tocar el volumen al cambiar.",
+            checked = sound.leveler,
+        ) { Repository.setSound(sound.copy(leveler = it)) }
+        SwitchRow(
+            title = "Empezar a sonar con Bluetooth",
+            text = "Al conectar los auriculares o el coche, suena la última emisora.",
+            checked = sound.bluetoothAutoPlay && BluetoothReceiver.hasPermission(context),
+        ) { on ->
+            if (on && !BluetoothReceiver.hasPermission(context) && Build.VERSION.SDK_INT >= 31) {
+                askPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            } else {
+                Repository.setSound(sound.copy(bluetoothAutoPlay = on))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 

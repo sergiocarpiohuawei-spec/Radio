@@ -1,8 +1,16 @@
 {
-  "versionCode": 900,
-  "versionName": "0.9",
+  "versionCode": 10000,
+  "versionName": "1.0",
   "apk": "apk/RadioCarpio.apk",
   "history": [
+    {
+      "code": 10000,
+      "name": "1.0",
+      "notes": [
+        "Nuevo en Ajustes › Sonido: «Volumen igualado». Todas las emisoras suenan parecido de alto (viene activado).",
+        "Nuevo en Ajustes › Sonido: «Empezar a sonar con Bluetooth». Al conectar los auriculares o el coche, suena la última emisora."
+      ]
+    },
     {
       "code": 900,
       "name": "0.9",

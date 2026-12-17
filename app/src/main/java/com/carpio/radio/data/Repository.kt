@@ -25,6 +25,15 @@ data class AlarmConfig(
     val stationId: String? = null,
 )
 
+/** Ajustes de sonido. */
+@Serializable
+data class SoundPrefs(
+    /** Todas las emisoras al mismo volumen. */
+    val leveler: Boolean = true,
+    /** Empezar a sonar al conectar auriculares o el coche por Bluetooth. */
+    val bluetoothAutoPlay: Boolean = false,
+)
+
 /** Canción que sonó en una emisora (según el título que envía la propia emisora). */
 @Serializable
 data class Song(
@@ -57,6 +66,7 @@ private data class Saved(
     val alarm: AlarmConfig = AlarmConfig(),
     val lastSeenVersion: String? = null,
     val songs: List<Song> = emptyList(),
+    val sound: SoundPrefs = SoundPrefs(),
 )
 
 @Serializable
@@ -91,6 +101,9 @@ object Repository {
     /** Canciones escuchadas, la más reciente primero. */
     val songs: StateFlow<List<Song>> = _songs.asStateFlow()
 
+    private val _sound = MutableStateFlow(SoundPrefs())
+    val sound: StateFlow<SoundPrefs> = _sound.asStateFlow()
+
     var lastSeenVersion: String? = null
         private set
 
@@ -111,6 +124,7 @@ object Repository {
         _alarm.value = saved.alarm
         lastSeenVersion = saved.lastSeenVersion
         _songs.value = saved.songs
+        _sound.value = saved.sound
         scope.launch {
             val cat = runCatching { json.decodeFromString<SavedCatalog>(catalogFile.readText()) }.getOrNull()
             if (cat != null) {
@@ -122,7 +136,7 @@ object Repository {
     }
 
     private fun save() {
-        val snapshot = Saved(_favorites.value, _recents.value, _alarm.value, lastSeenVersion, _songs.value)
+        val snapshot = Saved(_favorites.value, _recents.value, _alarm.value, lastSeenVersion, _songs.value, _sound.value)
         scope.launch {
             synchronized(this@Repository) {
                 val tmp = File(stateFile.path + ".tmp")
@@ -311,6 +325,11 @@ object Repository {
 
     fun setAlarm(config: AlarmConfig) {
         _alarm.value = config
+        save()
+    }
+
+    fun setSound(prefs: SoundPrefs) {
+        _sound.value = prefs
         save()
     }
 

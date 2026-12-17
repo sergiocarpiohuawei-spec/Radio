@@ -62,6 +62,7 @@ class PlaybackService : MediaLibraryService() {
     private val refreshed = mutableSetOf<String>()
     private val retryRounds = mutableMapOf<String, Int>()
     private var sleepJob: Job? = null
+    private val leveler = Leveler()
 
     override fun onCreate() {
         super.onCreate()
@@ -94,6 +95,7 @@ class PlaybackService : MediaLibraryService() {
         )
         setupCast()
         scope.launch { SleepTimer.endAt.collect { scheduleSleep(it) } }
+        scope.launch { Repository.sound.collect { leveler.update(exo.audioSessionId, it.leveler) } }
     }
 
     private fun buildSession(): MediaLibrarySession {
@@ -137,6 +139,7 @@ class PlaybackService : MediaLibraryService() {
         NowPlaying.playing = false
         RadioWidget.refresh(this)
         scope.cancel()
+        leveler.release()
         session.release()
         cast?.setSessionAvailabilityListener(null)
         cast?.release()
@@ -272,6 +275,9 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onPlayerError(error: PlaybackException) = handleError()
+
+        override fun onAudioSessionIdChanged(audioSessionId: Int) =
+            leveler.update(audioSessionId, Repository.sound.value.leveler)
     }
 
     /**

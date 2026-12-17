@@ -142,9 +142,24 @@ class ScreensTest {
 
     @Test fun settings() = paparazzi.snapshot {
         RadioTheme {
-            Surface(Modifier.fillMaxSize()) {
-                SettingsScreen(AlarmConfig(enabled = true, stationId = "preset:ser"), favs, 1767, false, {}, {}, {}, {}, {},
-                    androidx.compose.foundation.layout.PaddingValues(top = 32.dp))
+            // En las pruebas no hay actividad: un registro vacío para pedir permisos.
+            val owner = object : androidx.activity.result.ActivityResultRegistryOwner {
+                override val activityResultRegistry = object : androidx.activity.result.ActivityResultRegistry() {
+                    override fun <I, O> onLaunch(
+                        requestCode: Int,
+                        contract: androidx.activity.result.contract.ActivityResultContract<I, O>,
+                        input: I,
+                        options: androidx.core.app.ActivityOptionsCompat?,
+                    ) = Unit
+                }
+            }
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.activity.compose.LocalActivityResultRegistryOwner provides owner,
+            ) {
+                Surface(Modifier.fillMaxSize()) {
+                    SettingsScreen(AlarmConfig(enabled = true, stationId = "preset:ser"), favs, 1767, false, {}, {}, {}, {}, {},
+                        androidx.compose.foundation.layout.PaddingValues(top = 32.dp))
+                }
             }
         }
     }

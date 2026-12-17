@@ -1,5 +1,9 @@
 # Novedades de CarpioFM
 
+## 1.0 — 17/12/2026
+- Nuevo en Ajustes › Sonido: «Volumen igualado». Todas las emisoras suenan parecido de alto (viene activado).
+- Nuevo en Ajustes › Sonido: «Empezar a sonar con Bluetooth». Al conectar los auriculares o el coche, suena la última emisora.
+
 ## 0.9 — 17/12/2026
 - En la notificación y la pantalla de bloqueo queda un solo botón ■ Parar (se quita la ✕).
 - Parar ahora cierra la radio del todo en cualquier móvil, también con Chromecast (lo desconecta).
