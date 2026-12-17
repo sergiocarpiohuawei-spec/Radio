@@ -2,6 +2,7 @@ package com.carpio.radio.ui
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Bundle
 import androidx.media3.common.C
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -38,23 +39,47 @@ class PlayerConnection(context: Context) {
         override fun onEvents(player: Player, events: Player.Events) = refresh()
     }
 
+    private var connecting = false
+    private val pending = mutableListOf<(MediaController) -> Unit>()
+
     fun connect() {
-        if (controller != null) return
+        if (controller != null || connecting) return
+        connecting = true
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
-        val future = MediaController.Builder(app, token).buildAsync()
+        val future = MediaController.Builder(app, token)
+            .setListener(object : MediaController.Listener {
+                // Tras pulsar Parar el servicio se cierra: la próxima vez se vuelve a conectar.
+                override fun onDisconnected(controller: MediaController) {
+                    if (this@PlayerConnection.controller === controller) {
+                        this@PlayerConnection.controller = null
+                        _ui.value = PlayerUi()
+                    }
+                }
+            })
+            .buildAsync()
         future.addListener({
-            runCatching { future.get() }.getOrNull()?.let {
-                controller = it
-                it.addListener(listener)
+            connecting = false
+            runCatching { future.get() }.getOrNull()?.let { c ->
+                controller = c
+                c.addListener(listener)
                 refresh()
+                pending.toList().also { pending.clear() }.forEach { it(c) }
             }
         }, MoreExecutors.directExecutor())
+    }
+
+    /** Usa el reproductor; si el servicio estaba cerrado, lo abre y lo hace al conectar. */
+    private fun use(action: (MediaController) -> Unit) {
+        controller?.let { return action(it) }
+        pending += action
+        connect()
     }
 
     fun release() {
         controller?.removeListener(listener)
         controller?.release()
         controller = null
+        pending.clear()
     }
 
     private fun refresh() {
@@ -74,8 +99,7 @@ class PlayerConnection(context: Context) {
     }
 
     /** Reproduce [station]. Si está en [playlist], se carga la lista para poder saltar entre emisoras. */
-    fun play(station: Station, playlist: List<Station> = emptyList()) {
-        val c = controller ?: return
+    fun play(station: Station, playlist: List<Station> = emptyList()) = use { c ->
         Repository.remember(station)
         val forCast = PlaybackEvents.casting.value
         fun item(s: Station) = s.toMediaItem(if (forCast) s.castUrl() else s.primaryUrl, forCast)
@@ -87,8 +111,7 @@ class PlayerConnection(context: Context) {
         Repository.addRecent(station)
     }
 
-    fun togglePlay() {
-        val c = controller ?: return
+    fun togglePlay() = use { c ->
         if (c.isPlaying || (c.playWhenReady && c.playbackState == Player.STATE_BUFFERING)) c.pause()
         else {
             if (c.playbackState == Player.STATE_IDLE) c.prepare()
@@ -100,5 +123,9 @@ class PlayerConnection(context: Context) {
 
     fun next() = controller?.seekToNextMediaItem()
     fun previous() = controller?.seekToPreviousMediaItem()
-    fun stop() = controller?.run { pause(); stop(); clearMediaItems() }
+
+    /** Igual que el botón ■ de la notificación: para y cierra todo. */
+    fun stop() {
+        controller?.sendCustomCommand(PlaybackService.CMD_STOP, Bundle.EMPTY)
+    }
 }

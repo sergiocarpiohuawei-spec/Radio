@@ -53,6 +53,8 @@ class PlaybackService : MediaLibraryService() {
     /** Reproductor activo: el del móvil o el de Chromecast. */
     private lateinit var active: Player
     private lateinit var session: MediaLibrarySession
+    /** La sesión se libera al pulsar Parar; si se vuelve a usar la radio se crea otra. */
+    private var sessionClosed = false
     private val scope = MainScope()
 
     /** Intentos por emisora: índice del enlace que se está probando. */
@@ -83,13 +85,7 @@ class PlaybackService : MediaLibraryService() {
         exo.addListener(listener)
         active = exo
 
-        val openApp = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        session = MediaLibrarySession.Builder(this, RadioPlayer(exo), callback)
-            .setSessionActivity(openApp)
-            .build()
+        session = buildSession()
 
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply {
@@ -100,7 +96,23 @@ class PlaybackService : MediaLibraryService() {
         scope.launch { SleepTimer.endAt.collect { scheduleSleep(it) } }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session
+    private fun buildSession(): MediaLibrarySession {
+        val openApp = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return MediaLibrarySession.Builder(this, RadioPlayer(active), callback)
+            .setSessionActivity(openApp)
+            .build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession {
+        if (sessionClosed) {
+            session = buildSession()
+            sessionClosed = false
+        }
+        return session
+    }
 
     /** Parada (no en pausa): sin emisora cargada, o detenida y sin intención de sonar. */
     private fun isStopped(): Boolean =
@@ -204,8 +216,7 @@ class PlaybackService : MediaLibraryService() {
         previous.clearMediaItems()
         active = target
         PlaybackEvents.casting.value = forCast
-        session.player = RadioPlayer(target)
-        session.setCustomLayout(customLayout())
+        if (!sessionClosed) session.player = RadioPlayer(target)
         attempts.clear()
         if (items.isNotEmpty()) {
             target.setMediaItems(items, index.coerceAtMost(items.lastIndex), C.TIME_UNSET)
@@ -359,11 +370,9 @@ class PlaybackService : MediaLibraryService() {
             retryRounds.remove(st.id)
             attempts.remove(st.id)
             refreshed.remove(st.id)
-            player.pause()
-            player.stop()
-            player.clearMediaItems()
             PlaybackEvents.message.value = null
             PlaybackEvents.notFound.value = Repository.find(st.id) ?: st
+            stopAll(endCast = false) // Sin esto la notificación se quedaba atascada tras «Radio no encontrada».
             return
         }
         PlaybackEvents.message.value = "Reconectando ${st.name}…"
@@ -431,12 +440,10 @@ class PlaybackService : MediaLibraryService() {
         ): MediaSession.ConnectionResult {
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                 .add(CMD_STOP)
-                .add(CMD_DISCONNECT)
-                .add(CMD_CLOSE)
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
-                .setCustomLayout(customLayout())
+                .setCustomLayout(ImmutableList.of(stopButton))
                 .build()
         }
 
@@ -446,10 +453,7 @@ class PlaybackService : MediaLibraryService() {
             customCommand: SessionCommand,
             args: Bundle,
         ): ListenableFuture<SessionResult> {
-            when (customCommand.customAction) {
-                CMD_STOP.customAction, CMD_CLOSE.customAction -> stopAll()
-                CMD_DISCONNECT.customAction -> disconnectCast()
-            }
+            if (customCommand.customAction == CMD_STOP.customAction) stopAll()
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
 
@@ -545,49 +549,39 @@ class PlaybackService : MediaLibraryService() {
         )
         .build()
 
-    private fun customLayout(): ImmutableList<CommandButton> {
-        val stop = CommandButton.Builder()
-            .setDisplayName("Parar")
-            .setIconResId(R.drawable.ic_stop)
-            .setSessionCommand(CMD_STOP)
-            .build()
-        val close = CommandButton.Builder()
-            .setDisplayName("Cerrar")
-            .setIconResId(R.drawable.ic_close)
-            .setSessionCommand(CMD_CLOSE)
-            .build()
-        if (active === exo) return ImmutableList.of(stop, close)
-        val disconnect = CommandButton.Builder()
-            .setDisplayName("Desconectar")
-            .setIconResId(R.drawable.ic_cast_disconnect)
-            .setSessionCommand(CMD_DISCONNECT)
-            .build()
-        // Android solo muestra dos botones extra: con Chromecast, Desconectar y Cerrar.
-        return ImmutableList.of(disconnect, close)
-    }
+    /** Un solo botón extra: Parar. Para la radio, corta el Chromecast y lo cierra todo. */
+    private val stopButton = CommandButton.Builder()
+        .setDisplayName("Parar")
+        .setIconResId(R.drawable.ic_stop)
+        .setSessionCommand(CMD_STOP)
+        .build()
 
-    /** Para la radio y quita la notificación y el reproductor de la pantalla de bloqueo. */
-    private fun stopAll() {
+    /**
+     * Para la radio, corta el Chromecast y cierra la sesión: así desaparece de la barra de
+     * notificaciones y de la pantalla de bloqueo en todos los móviles (también Huawei, que
+     * mantiene el reproductor mientras la sesión siga abierta).
+     */
+    private fun stopAll(endCast: Boolean = true) {
         SleepTimer.cancel()
         PlaybackEvents.alarmRinging.value = false
-        active.pause()
-        active.stop()
-        active.clearMediaItems()
+        exo.repeatMode = Player.REPEAT_MODE_OFF
+        if (endCast && active !== exo) {
+            runCatching { CastContext.getSharedInstance(this).sessionManager.endCurrentSession(true) }
+        }
+        for (p in listOfNotNull(exo, cast)) runCatching { p.pause(); p.stop(); p.clearMediaItems() }
+        publishWidget()
+        if (!sessionClosed) {
+            sessionClosed = true
+            removeSession(session) // Media3 quita la notificación y sale de primer plano.
+            session.release()      // Desconecta la app, el widget y el sistema.
+        }
         stopForeground(STOP_FOREGROUND_REMOVE)
         NotificationManagerCompat.from(this).cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
-        publishWidget()
         stopSelf()
     }
 
-    /** Corta el envío al altavoz Chromecast. */
-    private fun disconnectCast() {
-        runCatching { CastContext.getSharedInstance(this).sessionManager.endCurrentSession(true) }
-    }
-
     companion object {
-        private val CMD_STOP = SessionCommand("com.carpio.radio.STOP", Bundle.EMPTY)
-        private val CMD_DISCONNECT = SessionCommand("com.carpio.radio.DISCONNECT", Bundle.EMPTY)
-        private val CMD_CLOSE = SessionCommand("com.carpio.radio.CLOSE", Bundle.EMPTY)
+        val CMD_STOP = SessionCommand("com.carpio.radio.STOP", Bundle.EMPTY)
         private const val ROOT = "root"
         private const val FAVORITES = "favorites"
         private const val RECENTS = "recents"

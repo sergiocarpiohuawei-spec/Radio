@@ -1,5 +1,10 @@
 # Novedades de CarpioFM
 
+## 0.9 — 17/12/2026
+- En la notificación y la pantalla de bloqueo queda un solo botón ■ Parar (se quita la ✕).
+- Parar ahora cierra la radio del todo en cualquier móvil, también con Chromecast (lo desconecta).
+- La app ocupa mucho menos: pasa de 17 MB a menos de 4 MB.
+
 ## 0.8 — 16/12/2026
 - Nuevo aspecto igual que CarpioTV: fondo oscuro con detalles en rojo.
 - Logo nuevo a juego con el de CarpioTV: radio roja sobre negro y «CarpioFM».

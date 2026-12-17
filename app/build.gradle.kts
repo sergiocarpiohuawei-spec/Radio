@@ -6,8 +6,8 @@ plugins {
     id("app.cash.paparazzi")
 }
 
-val appVersionName = System.getenv("VERSION_NAME") ?: "0.8"
-val appVersionCode = (System.getenv("VERSION_CODE") ?: "800").toInt()
+val appVersionName = System.getenv("VERSION_NAME") ?: "0.9"
+val appVersionCode = (System.getenv("VERSION_CODE") ?: "900").toInt()
 
 android {
     namespace = "com.carpio.radio"
@@ -19,6 +19,7 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersionName
+        resourceConfigurations += listOf("es") // solo textos en español de las librerías
         buildConfigField("String", "UPDATE_REPO", "\"sergiocarpiohuawei-spec/Radio\"")
     }
 
@@ -36,7 +37,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Quita el código y los recursos que no se usan: el APK ocupa mucho menos.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             val release = signingConfigs.getByName("release")
             signingConfig = if (release.storeFile != null) release else signingConfigs.getByName("debug")
         }
@@ -59,14 +63,13 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.media3:media3-exoplayer:$media3")
-    implementation("androidx.media3:media3-exoplayer-hls:$media3")
+    implementation("androidx.media3:media3-exoplayer-hls:$media3") // emisoras en .m3u8
     implementation("androidx.media3:media3-session:$media3")
     implementation("androidx.media3:media3-cast:$media3")
     implementation("androidx.mediarouter:mediarouter:1.7.0")
