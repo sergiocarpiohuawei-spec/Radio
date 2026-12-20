@@ -63,8 +63,17 @@ class PlayerConnection(context: Context) {
             behindMs = behind,
             minBehindMs = (behind - forward).coerceAtLeast(0),
             maxBehindMs = behind + (pos - earliest).coerceAtLeast(0),
-            seekable = c.isCurrentMediaItemSeekable,
+            seekable = seekableNow(c),
         )
+    }
+
+    // Mientras reconecta o carga, el reproductor dice a ratos que no se puede mover: una vez
+    // visto que sí para la emisora actual, se mantiene (así la barra no parpadea).
+    private var seekableId: String? = null
+    private fun seekableNow(c: MediaController): Boolean {
+        val id = c.currentMediaItem?.mediaId
+        if (c.isCurrentMediaItemSeekable) seekableId = id
+        return id != null && id == seekableId
     }
 
     /**

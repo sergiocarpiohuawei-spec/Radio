@@ -308,7 +308,7 @@ class RadioWidget : AppWidgetProvider() {
                             v.setViewVisibility(R.id.live, View.VISIBLE)
                             v.setTextViewText(
                                 R.id.live_text,
-                                if (s.lag.pausedSince != null) "IR AL DIRECTO ⏭" else "−${formatLag(s.lag.ms())} · IR AL DIRECTO ⏭",
+                                if (s.lag.pausedSince != null) "DIRECTO ⏭" else "−${formatLag(s.lag.ms())} ⏭",
                             )
                             v.setOnClickPendingIntent(R.id.live, broadcast(context, 5, ACTION_LIVE, null))
                         }

@@ -1,8 +1,17 @@
 {
-  "versionCode": 100400,
-  "versionName": "1.04",
+  "versionCode": 100500,
+  "versionName": "1.05",
   "apk": "apk/RadioCarpio.apk",
   "history": [
+    {
+      "code": 100500,
+      "name": "1.05",
+      "notes": [
+        "La barra del diferido ya no aparece y desaparece: está siempre en el reproductor completo (si aún no se puede mover, sale desactivada).",
+        "La barra solo está en el reproductor completo; en la página principal queda un botón pequeño «−2:48 ⏭» junto al play.",
+        "Texto corto para volver al directo: «−2:48 ⏭» en la app y en el widget."
+      ]
+    },
     {
       "code": 100400,
       "name": "1.04",

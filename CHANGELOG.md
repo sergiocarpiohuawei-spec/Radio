@@ -1,5 +1,10 @@
 # Novedades de CarpioFM
 
+## 1.05 — 20/12/2026
+- La barra del diferido ya no aparece y desaparece: está siempre en el reproductor completo (si aún no se puede mover, sale desactivada).
+- La barra solo está en el reproductor completo; en la página principal queda un botón pequeño «−2:48 ⏭» junto al play.
+- Texto corto para volver al directo: «−2:48 ⏭» en la app y en el widget.
+
 ## 1.04 — 20/12/2026
 - Barra del diferido en el reproductor, como en un podcast: deslízala para saltarte la publicidad al volver de una llamada o para volver atrás hasta 10 minutos.
 - En la página principal, cuando no vas en directo, el minirreproductor muestra cuánto vas por detrás y el botón «Ir al directo».

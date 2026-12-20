@@ -1,7 +1,6 @@
 package com.carpio.radio.ui.screens
 
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Slider
 import com.carpio.radio.playback.ShiftInfo
@@ -121,7 +120,11 @@ fun MiniPlayer(
                         color = onContainer.copy(alpha = 0.8f),
                     )
                 }
-                if (ui.isPlaying) Equalizer(onContainer, Modifier.padding(end = 8.dp))
+                // Si se va por detrás del directo: botón corto «−2:48 ⏭» que vuelve al directo.
+                val behind = shift?.behindMs ?: rememberLag().second
+                if (behind >= 2_000) {
+                    LagButton(behind, onGoLive, Modifier.padding(end = 8.dp))
+                } else if (ui.isPlaying) Equalizer(onContainer, Modifier.padding(end = 8.dp))
                 FilledIconButton(
                     onClick = onToggle, modifier = Modifier.size(48.dp),
                     colors = IconButtonDefaults.filledIconButtonColors(
@@ -130,31 +133,6 @@ fun MiniPlayer(
                     ),
                 ) {
                     Icon(if (ui.isPlaying || ui.isBuffering) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Reproducir o pausar")
-                }
-            }
-            // Fila extra cuando no se va en directo: cuánto se va por detrás y botón para volver.
-            val behind = shift?.behindMs ?: rememberLag().second
-            if (behind >= 2_000) {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.History, null, Modifier.size(18.dp), tint = onContainer)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "${formatLag(behind)} por detrás del directo",
-                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-                        color = onContainer, modifier = Modifier.weight(1f),
-                    )
-                    FilledTonalButton(
-                        onClick = onGoLive,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        modifier = Modifier.height(36.dp),
-                    ) {
-                        Text("Ir al directo")
-                        Spacer(Modifier.width(4.dp))
-                        Icon(Icons.Rounded.SkipNext, null, Modifier.size(18.dp))
-                    }
                 }
             }
             if (ui.isBuffering) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
@@ -316,76 +294,66 @@ fun rememberLag(): Pair<Lag, Long> {
     return lag to lag.ms(now)
 }
 
+/** Botón corto para volver al directo: «−2:48 ⏭». */
+@Composable
+fun LagButton(behindMs: Long, onGoLive: () -> Unit, modifier: Modifier = Modifier) {
+    FilledTonalButton(
+        onClick = onGoLive,
+        contentPadding = PaddingValues(start = 10.dp, end = 6.dp),
+        modifier = modifier.height(34.dp),
+    ) {
+        Text("−${formatLag(behindMs)}", fontWeight = FontWeight.Bold, maxLines = 1)
+        Spacer(Modifier.width(2.dp))
+        Icon(Icons.Rounded.SkipNext, "Ir al directo", Modifier.size(18.dp))
+    }
+}
+
 /**
  * Barra del diferido, como la de un podcast: de lo más antiguo guardado (izquierda) al
- * directo (derecha). Deslizándola se salta, por ejemplo, la publicidad al volver de una llamada.
+ * directo (derecha). Siempre en el mismo sitio; si aún no se puede mover, sale desactivada.
  */
 @Composable
 private fun TimeShiftBar(info: ShiftInfo, onSeekBehind: (Long) -> Unit, onGoLive: () -> Unit) {
     var dragging by remember { mutableStateOf<Float?>(null) }
-    val maxBehind = maxOf(info.maxBehindMs, info.behindMs).toFloat()
+    val maxBehind = maxOf(info.maxBehindMs, info.behindMs, 5_000L).toFloat()
     val shown = dragging?.let { -it.toLong() } ?: info.behindMs
     val behind = shown >= 2_000
-    if (!info.seekable && !behind) return
     val scheme = MaterialTheme.colorScheme
     Spacer(Modifier.height(12.dp))
     Column(Modifier.fillMaxWidth()) {
-        if (info.seekable && maxBehind >= 5_000) {
-            Slider(
-                value = (dragging ?: -info.behindMs.toFloat()).coerceIn(-maxBehind, 0f),
-                onValueChange = { dragging = it },
-                onValueChangeFinished = {
-                    dragging?.let { onSeekBehind(-it.toLong()) }
-                    dragging = null
-                },
-                valueRange = -maxBehind..0f,
+        Slider(
+            value = (dragging ?: -info.behindMs.toFloat()).coerceIn(-maxBehind, 0f),
+            onValueChange = { dragging = it },
+            onValueChangeFinished = {
+                dragging?.let { onSeekBehind(-it.toLong()) }
+                dragging = null
+            },
+            valueRange = -maxBehind..0f,
+            enabled = info.seekable,
+        )
+        Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (info.seekable) "hace ${formatLag(maxBehind.toLong())}" else "",
+                style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant,
             )
-            Row(Modifier.fillMaxWidth()) {
-                Text("hace ${formatLag(maxBehind.toLong())}", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
-                Spacer(Modifier.weight(1f))
-                Text(
-                    if (behind) "AHORA" else "● EN DIRECTO",
-                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
-                    color = scheme.primary,
-                )
-            }
-        }
-        if (behind) {
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${formatLag(shown)} por detrás del directo",
-                    style = MaterialTheme.typography.bodyMedium, color = scheme.primary,
-                    modifier = Modifier.weight(1f),
-                )
-                Button(onClick = onGoLive, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
-                    Text("Ir al directo")
-                    Spacer(Modifier.width(6.dp))
-                    Icon(Icons.Rounded.SkipNext, null, Modifier.size(18.dp))
-                }
-            }
+            Spacer(Modifier.weight(1f))
+            if (behind) LagButton(shown, onGoLive)
+            else Text(
+                "● EN DIRECTO",
+                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                color = scheme.primary,
+            )
         }
     }
 }
 
-/** «2:48 por detrás del directo · Ir al directo». Solo aparece si va con retraso. */
+/** Sin barra (Chromecast): solo el botón corto si va con retraso. */
 @Composable
 private fun LiveChip(state: Pair<Lag, Long>, onGoLive: () -> Unit) {
     val (lag, ms) = state
     if (!lag.isBehind) return
     Spacer(Modifier.height(12.dp))
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            "${formatLag(ms)} por detrás del directo" + if (ms > TimeShift.MAX_MS) " (se guardan 10 min)" else "",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Button(onClick = onGoLive, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
-            Text("Ir al directo")
-            Spacer(Modifier.width(6.dp))
-            Icon(Icons.Rounded.SkipNext, null, Modifier.size(18.dp))
-        }
-    }
+    LagButton(ms, onGoLive)
 }
 
 @Composable
