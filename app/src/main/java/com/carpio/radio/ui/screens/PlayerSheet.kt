@@ -1,5 +1,10 @@
 package com.carpio.radio.ui.screens
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Slider
+import com.carpio.radio.playback.ShiftInfo
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.Button
@@ -75,7 +80,14 @@ import com.carpio.radio.ui.StationLogo
 import kotlinx.coroutines.delay
 
 @Composable
-fun MiniPlayer(ui: PlayerUi, onOpen: () -> Unit, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+fun MiniPlayer(
+    ui: PlayerUi,
+    onOpen: () -> Unit,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    shift: ShiftInfo? = null,
+    onGoLive: () -> Unit = {},
+) {
     val st = ui.station ?: return
     val scheme = MaterialTheme.colorScheme
     val logo = rememberLogoColors(st.favicon)
@@ -101,7 +113,9 @@ fun MiniPlayer(ui: PlayerUi, onOpen: () -> Unit, onToggle: () -> Unit, modifier:
                         color = onContainer,
                     )
                     Text(
-                        lagText(rememberLag()) ?: ui.nowPlaying ?: if (ui.isBuffering) "Conectando…" else "En directo",
+                        // El retraso va en su propia fila (abajo); aquí la canción o «En pausa».
+                        (if (rememberLag().first.pausedSince != null) "En pausa" else null)
+                            ?: ui.nowPlaying ?: if (ui.isBuffering) "Conectando…" else "En directo",
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         color = onContainer.copy(alpha = 0.8f),
@@ -116,6 +130,31 @@ fun MiniPlayer(ui: PlayerUi, onOpen: () -> Unit, onToggle: () -> Unit, modifier:
                     ),
                 ) {
                     Icon(if (ui.isPlaying || ui.isBuffering) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Reproducir o pausar")
+                }
+            }
+            // Fila extra cuando no se va en directo: cuánto se va por detrás y botón para volver.
+            val behind = shift?.behindMs ?: rememberLag().second
+            if (behind >= 2_000) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.History, null, Modifier.size(18.dp), tint = onContainer)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "${formatLag(behind)} por detrás del directo",
+                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                        color = onContainer, modifier = Modifier.weight(1f),
+                    )
+                    FilledTonalButton(
+                        onClick = onGoLive,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier.height(36.dp),
+                    ) {
+                        Text("Ir al directo")
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Rounded.SkipNext, null, Modifier.size(18.dp))
+                    }
                 }
             }
             if (ui.isBuffering) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
@@ -137,6 +176,8 @@ fun PlayerSheet(
     onToggleFavorite: () -> Unit,
     onSleep: (Int?) -> Unit,
     onGoLive: () -> Unit = {},
+    shift: ShiftInfo? = null,
+    onSeekBehind: (Long) -> Unit = {},
 ) {
     val st = ui.station ?: return
     val scheme = MaterialTheme.colorScheme
@@ -149,6 +190,7 @@ fun PlayerSheet(
         PlayerContent(
             ui, isFavorite, castDevice, sleepEndAt, onToggle, onNext, onPrevious, onToggleFavorite,
             onSleepClick = { sleepDialog = true }, onGoLive = onGoLive,
+            shift = shift, onSeekBehind = onSeekBehind,
         )
     }
     if (sleepDialog) SleepDialog(
@@ -171,6 +213,8 @@ fun PlayerContent(
     onToggleFavorite: () -> Unit,
     onSleepClick: () -> Unit,
     onGoLive: () -> Unit = {},
+    shift: ShiftInfo? = null,
+    onSeekBehind: (Long) -> Unit = {},
 ) {
     val st = ui.station ?: return
     val scheme = MaterialTheme.colorScheme
@@ -207,7 +251,7 @@ fun PlayerContent(
             Spacer(Modifier.height(8.dp))
             SongSearchButtons(ui.nowPlaying!!)
         }
-        LiveChip(rememberLag(), onGoLive)
+        if (shift != null) TimeShiftBar(shift, onSeekBehind, onGoLive) else LiveChip(rememberLag(), onGoLive)
         if (castDevice != null) {
             Spacer(Modifier.height(12.dp))
             AssistChip(
@@ -272,13 +316,55 @@ fun rememberLag(): Pair<Lag, Long> {
     return lag to lag.ms(now)
 }
 
-/** Texto para el minirreproductor cuando no va en directo. */
-private fun lagText(state: Pair<Lag, Long>): String? {
-    val (lag, ms) = state
-    return when {
-        lag.pausedSince != null -> "En pausa · −${formatLag(ms)}"
-        lag.isBehind -> "En diferido −${formatLag(ms)}"
-        else -> null
+/**
+ * Barra del diferido, como la de un podcast: de lo más antiguo guardado (izquierda) al
+ * directo (derecha). Deslizándola se salta, por ejemplo, la publicidad al volver de una llamada.
+ */
+@Composable
+private fun TimeShiftBar(info: ShiftInfo, onSeekBehind: (Long) -> Unit, onGoLive: () -> Unit) {
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val maxBehind = maxOf(info.maxBehindMs, info.behindMs).toFloat()
+    val shown = dragging?.let { -it.toLong() } ?: info.behindMs
+    val behind = shown >= 2_000
+    if (!info.seekable && !behind) return
+    val scheme = MaterialTheme.colorScheme
+    Spacer(Modifier.height(12.dp))
+    Column(Modifier.fillMaxWidth()) {
+        if (info.seekable && maxBehind >= 5_000) {
+            Slider(
+                value = (dragging ?: -info.behindMs.toFloat()).coerceIn(-maxBehind, 0f),
+                onValueChange = { dragging = it },
+                onValueChangeFinished = {
+                    dragging?.let { onSeekBehind(-it.toLong()) }
+                    dragging = null
+                },
+                valueRange = -maxBehind..0f,
+            )
+            Row(Modifier.fillMaxWidth()) {
+                Text("hace ${formatLag(maxBehind.toLong())}", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    if (behind) "AHORA" else "● EN DIRECTO",
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                    color = scheme.primary,
+                )
+            }
+        }
+        if (behind) {
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${formatLag(shown)} por detrás del directo",
+                    style = MaterialTheme.typography.bodyMedium, color = scheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                Button(onClick = onGoLive, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+                    Text("Ir al directo")
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.Rounded.SkipNext, null, Modifier.size(18.dp))
+                }
+            }
+        }
     }
 }
 

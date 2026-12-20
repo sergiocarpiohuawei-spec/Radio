@@ -3,6 +3,10 @@ package com.carpio.radio.ui
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import com.carpio.radio.playback.ShiftInfo
+import com.carpio.radio.playback.TimeShift
 import androidx.media3.common.C
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -35,6 +39,48 @@ class PlayerConnection(context: Context) {
     private val _ui = MutableStateFlow(PlayerUi())
     val ui: StateFlow<PlayerUi> = _ui.asStateFlow()
 
+    private val _shift = MutableStateFlow<ShiftInfo?>(null)
+    /** Diferido para la barra; se actualiza cada medio segundo mientras la app está abierta. */
+    val shift: StateFlow<ShiftInfo?> = _shift.asStateFlow()
+    private val handler = Handler(Looper.getMainLooper())
+    private val ticker = object : Runnable {
+        override fun run() {
+            _shift.value = computeShift()
+            handler.postDelayed(this, 500)
+        }
+    }
+
+    private fun computeShift(): ShiftInfo? {
+        val c = controller ?: return null
+        if (c.mediaItemCount == 0 || PlaybackEvents.casting.value) return null
+        val behind = TimeShift.lag.value.ms()
+        val pos = c.currentPosition
+        // Directo: en HLS el final de la ventana; en MP3/AAC hasta donde ha llegado la descarga.
+        val edge = if (c.isCurrentMediaItemLive && c.duration != C.TIME_UNSET) c.duration else c.bufferedPosition
+        val earliest = (maxOf(TimeShift.peakPositionMs, pos) - TimeShift.MAX_MS + 5_000).coerceAtLeast(0)
+        val forward = (edge - pos - 1_500).coerceAtLeast(0)
+        return ShiftInfo(
+            behindMs = behind,
+            minBehindMs = (behind - forward).coerceAtLeast(0),
+            maxBehindMs = behind + (pos - earliest).coerceAtLeast(0),
+            seekable = c.isCurrentMediaItemSeekable,
+        )
+    }
+
+    /**
+     * Mueve la reproducción para ir [targetBehindMs] por detrás del directo, dentro de lo
+     * guardado. Si se lleva al extremo derecho y lo guardado no llega al ahora, vuelve al directo.
+     */
+    fun seekBehind(targetBehindMs: Long) {
+        val c = controller ?: return
+        val info = computeShift() ?: return
+        if (targetBehindMs <= info.minBehindMs + 1_000 && info.minBehindMs > 3_000 || targetBehindMs < 1_500) {
+            goLive(); return
+        }
+        val target = targetBehindMs.coerceIn(info.minBehindMs, info.maxBehindMs)
+        c.seekTo(c.currentPosition + (info.behindMs - target))
+    }
+
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = refresh()
     }
@@ -63,6 +109,8 @@ class PlayerConnection(context: Context) {
                 controller = c
                 c.addListener(listener)
                 refresh()
+                handler.removeCallbacks(ticker)
+                handler.post(ticker)
                 pending.toList().also { pending.clear() }.forEach { it(c) }
             }
         }, MoreExecutors.directExecutor())
@@ -80,6 +128,8 @@ class PlayerConnection(context: Context) {
         controller?.release()
         controller = null
         pending.clear()
+        handler.removeCallbacks(ticker)
+        _shift.value = null
     }
 
     private fun refresh() {

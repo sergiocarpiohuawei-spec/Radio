@@ -23,6 +23,9 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -73,7 +76,15 @@ class PlaybackService : MediaLibraryService() {
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(20_000)
         exo = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(
+                    DefaultDataSource.Factory(this, http),
+                    // Permite moverse por lo guardado de una emisora MP3 o AAC (como un podcast).
+                    DefaultExtractorsFactory()
+                        .setConstantBitrateSeekingEnabled(true)
+                        .setConstantBitrateSeekingAlwaysEnabled(true),
+                ).setLoadErrorHandlingPolicy(NoResumePolicy)
+            )
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -88,7 +99,9 @@ class PlaybackService : MediaLibraryService() {
                 // continúa donde se dejó (por ejemplo, después de una llamada).
                 DefaultLoadControl.Builder()
                     .setBufferDurationsMs(TimeShift.MAX_MS.toInt(), TimeShift.MAX_MS.toInt(), 2_500, 5_000)
-                    .setTargetBufferBytes(40 * 1024 * 1024)
+                    .setTargetBufferBytes(64 * 1024 * 1024)
+                    // Guarda también lo ya escuchado (10 min) para poder volver atrás.
+                    .setBackBuffer(TimeShift.MAX_MS.toInt(), false)
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build()
             )
@@ -235,7 +248,7 @@ class PlaybackService : MediaLibraryService() {
         previous.clearMediaItems()
         active = target
         PlaybackEvents.casting.value = forCast
-        TimeShift.lag.value = Lag() // Chromecast no guarda: siempre en directo.
+        resetShift() // Chromecast no guarda: siempre en directo.
         if (!sessionClosed) session.player = RadioPlayer(target)
         attempts.clear()
         if (items.isNotEmpty()) {
@@ -265,7 +278,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) TimeShift.lag.value = Lag()
+            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) resetShift()
             val st = mediaItem?.mediaId?.let { Repository.find(it) } ?: return
             Repository.addRecent(st)
             ensureArtwork()
@@ -283,6 +296,18 @@ class PlaybackService : MediaLibraryService() {
                 PlaybackEvents.message.value = null
                 PlaybackEvents.notFound.value = null
             }
+        }
+
+        /** Al moverse por la barra, el retraso cambia lo mismo que se ha movido. */
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            if (reason != Player.DISCONTINUITY_REASON_SEEK || oldPosition.mediaItemIndex != newPosition.mediaItemIndex) return
+            TimeShift.peakPositionMs = maxOf(TimeShift.peakPositionMs, oldPosition.positionMs)
+            val lag = TimeShift.lag.value
+            TimeShift.lag.value = lag.copy(baseMs = (lag.baseMs + oldPosition.positionMs - newPosition.positionMs).coerceAtLeast(0))
         }
 
         // Una llamada no cambia playWhenReady: Android «suspende» la reproducción. Se cuenta igual.
@@ -421,7 +446,7 @@ class PlaybackService : MediaLibraryService() {
         if (forCast) st.urls.sortedByDescending { it.startsWith("https") } else st.urls
 
     private fun playUrl(player: Player, st: Station, url: String, forCast: Boolean) {
-        TimeShift.lag.value = Lag() // Al reconectar se empieza en directo.
+        resetShift() // Al reconectar se empieza en directo.
         val index = player.currentMediaItemIndex.coerceAtLeast(0)
         player.replaceMediaItem(index, st.toMediaItem(url, forCast))
         player.prepare()
@@ -585,6 +610,11 @@ class PlaybackService : MediaLibraryService() {
         )
         .build()
 
+    private fun resetShift() {
+        TimeShift.lag.value = Lag()
+        TimeShift.peakPositionMs = 0
+    }
+
     /** Lleva la cuenta de cuánto va por detrás: crece mientras está en pausa. */
     private fun trackLag() {
         val lag = TimeShift.lag.value
@@ -605,7 +635,7 @@ class PlaybackService : MediaLibraryService() {
     private fun goLive() {
         val player = active
         if (player.mediaItemCount == 0) return
-        TimeShift.lag.value = Lag()
+        resetShift()
         attempts.clear()
         player.playWhenReady = true
         player.stop()
@@ -636,7 +666,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun stopAll(endCast: Boolean = true) {
         SleepTimer.cancel()
-        TimeShift.lag.value = Lag()
+        resetShift()
         PlaybackEvents.alarmRinging.value = false
         exo.repeatMode = Player.REPEAT_MODE_OFF
         if (endCast && active !== exo) {
@@ -652,6 +682,16 @@ class PlaybackService : MediaLibraryService() {
         stopForeground(STOP_FOREGROUND_REMOVE)
         NotificationManagerCompat.from(this).cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
         stopSelf()
+    }
+
+    /**
+     * Si se corta la conexión no se reintenta por dentro: con las emisoras que se pueden mover
+     * (MP3/AAC) se pediría seguir «desde el byte X», y la radio en directo no sabe hacerlo.
+     * El error llega a [handleError], que vuelve a conectar desde el directo.
+     */
+    private object NoResumePolicy : DefaultLoadErrorHandlingPolicy() {
+        override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
+            if (info.mediaLoadData.dataType == C.DATA_TYPE_MEDIA) C.TIME_UNSET else super.getRetryDelayMsFor(info)
     }
 
     companion object {

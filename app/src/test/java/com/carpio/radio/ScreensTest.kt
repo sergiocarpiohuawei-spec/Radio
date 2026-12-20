@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Explore
@@ -140,7 +141,12 @@ class ScreensTest {
                 RadioTheme {
                     Surface(Modifier.fillMaxSize()) {
                         Column(Modifier.padding(top = 48.dp)) {
-                            PlayerContent(playing, true, null, null, {}, {}, {}, {}, {})
+                            PlayerContent(
+                                playing, true, null, null, {}, {}, {}, {}, {},
+                                shift = com.carpio.radio.playback.ShiftInfo(168_000, 20_000, 540_000, true),
+                            )
+                            Spacer(Modifier.height(24.dp))
+                            MiniPlayer(playing, {}, {}, shift = com.carpio.radio.playback.ShiftInfo(168_000, 20_000, 540_000, true))
                         }
                     }
                 }

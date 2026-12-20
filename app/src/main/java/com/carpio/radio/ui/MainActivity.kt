@@ -152,6 +152,7 @@ class MainActivity : FragmentActivity() {
 private fun RadioApp(connection: PlayerConnection) {
     val context = LocalContext.current
     val ui by connection.ui.collectAsState()
+    val shift by connection.shift.collectAsState()
     val favorites by Repository.favorites.collectAsState()
     val recents by Repository.recents.collectAsState()
     val catalog by Repository.catalog.collectAsState()
@@ -250,7 +251,7 @@ private fun RadioApp(connection: PlayerConnection) {
         },
         bottomBar = {
             if (!settings && !songsPage) Column {
-                MiniPlayer(ui, onOpen = { playerOpen = true }, onToggle = connection::togglePlay)
+                MiniPlayer(ui, onOpen = { playerOpen = true }, onToggle = connection::togglePlay, shift = shift, onGoLive = connection::goLive)
                 NavigationBar {
                     NavigationBarItem(
                         selected = tab == 0, onClick = { tab = 0 },
@@ -346,6 +347,8 @@ private fun RadioApp(connection: PlayerConnection) {
         onToggleFavorite = { ui.station?.let(Repository::toggleFavorite) },
         onSleep = { m -> if (m == null) SleepTimer.cancel() else SleepTimer.start(m) },
         onGoLive = connection::goLive,
+        shift = shift,
+        onSeekBehind = connection::seekBehind,
     )
     if (addDialog) AddStationDialog(
         onDismiss = { addDialog = false },

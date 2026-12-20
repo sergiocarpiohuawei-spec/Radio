@@ -1,8 +1,16 @@
 {
-  "versionCode": 100300,
-  "versionName": "1.03",
+  "versionCode": 100400,
+  "versionName": "1.04",
   "apk": "apk/RadioCarpio.apk",
   "history": [
+    {
+      "code": 100400,
+      "name": "1.04",
+      "notes": [
+        "Barra del diferido en el reproductor, como en un podcast: deslízala para saltarte la publicidad al volver de una llamada o para volver atrás hasta 10 minutos.",
+        "En la página principal, cuando no vas en directo, el minirreproductor muestra cuánto vas por detrás y el botón «Ir al directo»."
+      ]
+    },
     {
       "code": 100300,
       "name": "1.03",

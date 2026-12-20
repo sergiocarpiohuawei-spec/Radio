@@ -29,7 +29,23 @@ data class Lag(val baseMs: Long = 0, val pausedSince: Long? = null) {
 object TimeShift {
     const val MAX_MS = 10 * 60_000L
     val lag = MutableStateFlow(Lag())
+    /**
+     * Posición más avanzada a la que llegó la reproducción desde que se conectó. Lo guardado
+     * hacia atrás son los 10 minutos anteriores a ese punto: no se puede retroceder más.
+     */
+    @Volatile var peakPositionMs = 0L
 }
+
+/** Lo que muestra la barra del diferido: cuánto se va por detrás y hasta dónde se puede mover. */
+data class ShiftInfo(
+    val behindMs: Long,
+    /** Lo más cerca del directo que se puede ir sin volver a conectar. */
+    val minBehindMs: Long,
+    /** Lo más atrás que se puede ir (lo guardado). */
+    val maxBehindMs: Long,
+    /** La emisora permite moverse por lo guardado (MP3, AAC o HLS). */
+    val seekable: Boolean,
+)
 
 /** «2:48» */
 fun formatLag(ms: Long): String {

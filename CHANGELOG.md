@@ -1,5 +1,9 @@
 # Novedades de CarpioFM
 
+## 1.04 — 20/12/2026
+- Barra del diferido en el reproductor, como en un podcast: deslízala para saltarte la publicidad al volver de una llamada o para volver atrás hasta 10 minutos.
+- En la página principal, cuando no vas en directo, el minirreproductor muestra cuánto vas por detrás y el botón «Ir al directo».
+
 ## 1.03 — 20/12/2026
 - Widget: mientras suena una radio, el fondo toma el color de su logo, muy difuminado.
 - Widget: botón «Ir al directo» siempre a mano (atenuado si ya estás en directo). El botón rojo es play o pausa según esté sonando.
