@@ -133,6 +133,23 @@ class ScreensTest {
         }
     }
 
+    @Test fun playerBehind() {
+        com.carpio.radio.playback.TimeShift.lag.value = com.carpio.radio.playback.Lag(168_000)
+        try {
+            paparazzi.snapshot {
+                RadioTheme {
+                    Surface(Modifier.fillMaxSize()) {
+                        Column(Modifier.padding(top = 48.dp)) {
+                            PlayerContent(playing, true, null, null, {}, {}, {}, {}, {})
+                        }
+                    }
+                }
+            }
+        } finally {
+            com.carpio.radio.playback.TimeShift.lag.value = com.carpio.radio.playback.Lag()
+        }
+    }
+
     @Test fun notFound() = paparazzi.snapshot {
         RadioTheme {
             Surface(Modifier.fillMaxSize()) {

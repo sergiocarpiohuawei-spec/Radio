@@ -1,8 +1,17 @@
 {
-  "versionCode": 10100,
-  "versionName": "1.1",
+  "versionCode": 100100,
+  "versionName": "1.01",
   "apk": "apk/RadioCarpio.apk",
   "history": [
+    {
+      "code": 100100,
+      "name": "1.01",
+      "notes": [
+        "Pausa en diferido: al pausar (o si entra una llamada) la radio sigue guardando hasta 10 minutos, y al reanudar continúa justo donde lo dejaste.",
+        "Botón «Ir al directo» en el reproductor, el widget y la notificación, con cuánto vas por detrás («2:48 por detrás del directo»).",
+        "Desde ahora las versiones llevan dos cifras: 1.01, 1.02…"
+      ]
+    },
     {
       "code": 10100,
       "name": "1.1",

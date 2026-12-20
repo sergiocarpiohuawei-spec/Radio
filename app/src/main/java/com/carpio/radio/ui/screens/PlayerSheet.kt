@@ -1,5 +1,11 @@
 package com.carpio.radio.ui.screens
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.Button
+import com.carpio.radio.playback.formatLag
+import com.carpio.radio.playback.TimeShift
+import com.carpio.radio.playback.Lag
 import com.carpio.radio.data.splitSong
 
 import androidx.compose.animation.AnimatedContent
@@ -95,7 +101,7 @@ fun MiniPlayer(ui: PlayerUi, onOpen: () -> Unit, onToggle: () -> Unit, modifier:
                         color = onContainer,
                     )
                     Text(
-                        ui.nowPlaying ?: if (ui.isBuffering) "Conectando…" else "En directo",
+                        lagText(rememberLag()) ?: ui.nowPlaying ?: if (ui.isBuffering) "Conectando…" else "En directo",
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         color = onContainer.copy(alpha = 0.8f),
@@ -130,6 +136,7 @@ fun PlayerSheet(
     onPrevious: () -> Unit,
     onToggleFavorite: () -> Unit,
     onSleep: (Int?) -> Unit,
+    onGoLive: () -> Unit = {},
 ) {
     val st = ui.station ?: return
     val scheme = MaterialTheme.colorScheme
@@ -139,7 +146,10 @@ fun PlayerSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = scheme.surface,
     ) {
-        PlayerContent(ui, isFavorite, castDevice, sleepEndAt, onToggle, onNext, onPrevious, onToggleFavorite) { sleepDialog = true }
+        PlayerContent(
+            ui, isFavorite, castDevice, sleepEndAt, onToggle, onNext, onPrevious, onToggleFavorite,
+            onSleepClick = { sleepDialog = true }, onGoLive = onGoLive,
+        )
     }
     if (sleepDialog) SleepDialog(
         active = sleepEndAt != null,
@@ -160,6 +170,7 @@ fun PlayerContent(
     onPrevious: () -> Unit,
     onToggleFavorite: () -> Unit,
     onSleepClick: () -> Unit,
+    onGoLive: () -> Unit = {},
 ) {
     val st = ui.station ?: return
     val scheme = MaterialTheme.colorScheme
@@ -196,6 +207,7 @@ fun PlayerContent(
             Spacer(Modifier.height(8.dp))
             SongSearchButtons(ui.nowPlaying!!)
         }
+        LiveChip(rememberLag(), onGoLive)
         if (castDevice != null) {
             Spacer(Modifier.height(12.dp))
             AssistChip(
@@ -245,6 +257,48 @@ fun PlayerContent(
             CastButton()
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** Diferido actual; se refresca cada segundo mientras está en pausa (el retraso crece). */
+@Composable
+fun rememberLag(): Pair<Lag, Long> {
+    val lag by TimeShift.lag.collectAsState()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(lag) {
+        now = System.currentTimeMillis()
+        while (lag.pausedSince != null) { delay(1000); now = System.currentTimeMillis() }
+    }
+    return lag to lag.ms(now)
+}
+
+/** Texto para el minirreproductor cuando no va en directo. */
+private fun lagText(state: Pair<Lag, Long>): String? {
+    val (lag, ms) = state
+    return when {
+        lag.pausedSince != null -> "En pausa · −${formatLag(ms)}"
+        lag.isBehind -> "En diferido −${formatLag(ms)}"
+        else -> null
+    }
+}
+
+/** «2:48 por detrás del directo · Ir al directo». Solo aparece si va con retraso. */
+@Composable
+private fun LiveChip(state: Pair<Lag, Long>, onGoLive: () -> Unit) {
+    val (lag, ms) = state
+    if (!lag.isBehind) return
+    Spacer(Modifier.height(12.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            "${formatLag(ms)} por detrás del directo" + if (ms > TimeShift.MAX_MS) " (se guardan 10 min)" else "",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Button(onClick = onGoLive, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+            Text("Ir al directo")
+            Spacer(Modifier.width(6.dp))
+            Icon(Icons.Rounded.SkipNext, null, Modifier.size(18.dp))
+        }
     }
 }
 

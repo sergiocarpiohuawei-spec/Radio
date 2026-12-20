@@ -345,6 +345,7 @@ private fun RadioApp(connection: PlayerConnection) {
         onPrevious = { connection.previous() },
         onToggleFavorite = { ui.station?.let(Repository::toggleFavorite) },
         onSleep = { m -> if (m == null) SleepTimer.cancel() else SleepTimer.start(m) },
+        onGoLive = connection::goLive,
     )
     if (addDialog) AddStationDialog(
         onDismiss = { addDialog = false },

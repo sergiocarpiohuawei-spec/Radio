@@ -11,6 +11,13 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 
 def code_for(name: str) -> int:
+    """Número interno de la versión (Android solo actualiza si es mayor).
+    Desde la 1.01 las versiones llevan dos cifras tras el punto (1.01, 1.02… 1.21):
+    1.NN → 100000 + NN*100, siempre por encima de las antiguas (1.1 = 10100)."""
+    major, _, rest = name.partition(".")
+    minor = rest.split(".")[0] if rest else "0"
+    if len(minor) == 2:
+        return int(major) * 100000 + int(minor) * 100
     parts = [int(p) for p in name.split(".")] + [0, 0, 0]
     return parts[0] * 10000 + parts[1] * 100 + parts[2]
 

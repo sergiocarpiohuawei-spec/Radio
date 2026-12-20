@@ -16,6 +16,27 @@ object SleepTimer {
     fun cancel() { endAt.value = null }
 }
 
+/**
+ * Diferido: cuánto va la radio por detrás del directo. Al pausar se sigue guardando la
+ * emisión (hasta [TimeShift.MAX_MS]) y al reanudar continúa donde se dejó.
+ */
+data class Lag(val baseMs: Long = 0, val pausedSince: Long? = null) {
+    fun ms(now: Long = System.currentTimeMillis()): Long = baseMs + (pausedSince?.let { now - it } ?: 0)
+    /** Pausada o sonando con retraso: tiene sentido el botón «Ir al directo». */
+    val isBehind: Boolean get() = pausedSince != null || baseMs >= 2_000
+}
+
+object TimeShift {
+    const val MAX_MS = 10 * 60_000L
+    val lag = MutableStateFlow(Lag())
+}
+
+/** «2:48» */
+fun formatLag(ms: Long): String {
+    val s = ms / 1000
+    return "%d:%02d".format(s / 60, s % 60)
+}
+
 /** Mensajes del servicio para la interfaz (errores de reproducción, avisos de Chromecast). */
 object PlaybackEvents {
     val message = MutableStateFlow<String?>(null)

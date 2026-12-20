@@ -20,6 +20,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.LibraryResult
@@ -82,6 +83,15 @@ class PlaybackService : MediaLibraryService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setLoadControl(
+                // Sigue descargando aunque esté en pausa, hasta 10 minutos: así al reanudar
+                // continúa donde se dejó (por ejemplo, después de una llamada).
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(TimeShift.MAX_MS.toInt(), TimeShift.MAX_MS.toInt(), 2_500, 5_000)
+                    .setTargetBufferBytes(40 * 1024 * 1024)
+                    .setPrioritizeTimeOverSizeThresholds(true)
+                    .build()
+            )
             .build()
         exo.addListener(listener)
         active = exo
@@ -96,6 +106,12 @@ class PlaybackService : MediaLibraryService() {
         setupCast()
         scope.launch { SleepTimer.endAt.collect { scheduleSleep(it) } }
         scope.launch { Repository.sound.collect { leveler.update(exo.audioSessionId, it.leveler) } }
+        scope.launch {
+            TimeShift.lag.collect { lag ->
+                if (!sessionClosed) session.setCustomLayout(customLayout(lag))
+                publishWidget()
+            }
+        }
     }
 
     private fun buildSession(): MediaLibrarySession {
@@ -219,6 +235,7 @@ class PlaybackService : MediaLibraryService() {
         previous.clearMediaItems()
         active = target
         PlaybackEvents.casting.value = forCast
+        TimeShift.lag.value = Lag() // Chromecast no guarda: siempre en directo.
         if (!sessionClosed) session.player = RadioPlayer(target)
         attempts.clear()
         if (items.isNotEmpty()) {
@@ -248,6 +265,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) TimeShift.lag.value = Lag()
             val st = mediaItem?.mediaId?.let { Repository.find(it) } ?: return
             Repository.addRecent(st)
             ensureArtwork()
@@ -267,14 +285,21 @@ class PlaybackService : MediaLibraryService() {
             }
         }
 
+        // Una llamada no cambia playWhenReady: Android «suspende» la reproducción. Se cuenta igual.
+        override fun onPlaybackSuppressionReasonChanged(reason: Int) = trackLag()
+
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            trackLag()
             if (!playWhenReady && PlaybackEvents.alarmRinging.value) {
                 PlaybackEvents.alarmRinging.value = false
                 exo.repeatMode = Player.REPEAT_MODE_OFF
             }
         }
 
-        override fun onPlayerError(error: PlaybackException) = handleError()
+        override fun onPlayerError(error: PlaybackException) {
+            // Emisoras HLS: si la pausa fue más larga de lo que guardan, se vuelve al directo.
+            if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) goLive() else handleError()
+        }
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) =
             leveler.update(audioSessionId, Repository.sound.value.leveler)
@@ -396,6 +421,7 @@ class PlaybackService : MediaLibraryService() {
         if (forCast) st.urls.sortedByDescending { it.startsWith("https") } else st.urls
 
     private fun playUrl(player: Player, st: Station, url: String, forCast: Boolean) {
+        TimeShift.lag.value = Lag() // Al reconectar se empieza en directo.
         val index = player.currentMediaItemIndex.coerceAtLeast(0)
         player.replaceMediaItem(index, st.toMediaItem(url, forCast))
         player.prepare()
@@ -446,10 +472,11 @@ class PlaybackService : MediaLibraryService() {
         ): MediaSession.ConnectionResult {
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                 .add(CMD_STOP)
+                .add(CMD_LIVE)
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
-                .setCustomLayout(ImmutableList.of(stopButton))
+                .setCustomLayout(customLayout(TimeShift.lag.value))
                 .build()
         }
 
@@ -459,7 +486,10 @@ class PlaybackService : MediaLibraryService() {
             customCommand: SessionCommand,
             args: Bundle,
         ): ListenableFuture<SessionResult> {
-            if (customCommand.customAction == CMD_STOP.customAction) stopAll()
+            when (customCommand.customAction) {
+                CMD_STOP.customAction -> stopAll()
+                CMD_LIVE.customAction -> goLive()
+            }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
 
@@ -555,7 +585,44 @@ class PlaybackService : MediaLibraryService() {
         )
         .build()
 
-    /** Un solo botón extra: Parar. Para la radio, corta el Chromecast y lo cierra todo. */
+    /** Lleva la cuenta de cuánto va por detrás: crece mientras está en pausa. */
+    private fun trackLag() {
+        val lag = TimeShift.lag.value
+        if (active !== exo || exo.mediaItemCount == 0) {
+            if (lag != Lag()) TimeShift.lag.value = Lag()
+            return
+        }
+        val halted = !exo.playWhenReady || exo.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE
+        val now = System.currentTimeMillis()
+        TimeShift.lag.value = when {
+            halted && lag.pausedSince == null -> lag.copy(pausedSince = now)
+            !halted && lag.pausedSince != null -> Lag(lag.ms(now))
+            else -> lag
+        }
+    }
+
+    /** Descarta lo guardado y vuelve a lo que se emite ahora mismo. */
+    private fun goLive() {
+        val player = active
+        if (player.mediaItemCount == 0) return
+        TimeShift.lag.value = Lag()
+        attempts.clear()
+        player.playWhenReady = true
+        player.stop()
+        player.prepare()
+    }
+
+    private val liveButton = CommandButton.Builder()
+        .setDisplayName("Ir al directo")
+        .setIconResId(R.drawable.ic_widget_live)
+        .setSessionCommand(CMD_LIVE)
+        .build()
+
+    /** Botones extra: «Ir al directo» solo cuando va con retraso, y Parar siempre. */
+    private fun customLayout(lag: Lag): ImmutableList<CommandButton> =
+        if (lag.isBehind) ImmutableList.of(liveButton, stopButton) else ImmutableList.of(stopButton)
+
+    /** Parar: para la radio, corta el Chromecast y lo cierra todo. */
     private val stopButton = CommandButton.Builder()
         .setDisplayName("Parar")
         .setIconResId(R.drawable.ic_stop)
@@ -569,6 +636,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun stopAll(endCast: Boolean = true) {
         SleepTimer.cancel()
+        TimeShift.lag.value = Lag()
         PlaybackEvents.alarmRinging.value = false
         exo.repeatMode = Player.REPEAT_MODE_OFF
         if (endCast && active !== exo) {
@@ -588,6 +656,7 @@ class PlaybackService : MediaLibraryService() {
 
     companion object {
         val CMD_STOP = SessionCommand("com.carpio.radio.STOP", Bundle.EMPTY)
+        val CMD_LIVE = SessionCommand("com.carpio.radio.LIVE", Bundle.EMPTY)
         private const val ROOT = "root"
         private const val FAVORITES = "favorites"
         private const val RECENTS = "recents"

@@ -35,6 +35,9 @@ import com.carpio.radio.data.Repository
 import com.carpio.radio.data.Station
 import com.carpio.radio.data.splitSong
 import com.carpio.radio.playback.Artwork
+import com.carpio.radio.playback.Lag
+import com.carpio.radio.playback.TimeShift
+import com.carpio.radio.playback.formatLag
 import com.carpio.radio.playback.PlaybackService
 import com.carpio.radio.playback.toMediaItem
 import com.carpio.radio.ui.MainActivity
@@ -102,6 +105,7 @@ class RadioWidget : AppWidgetProvider() {
             ACTION_NEXT -> control(context) { c -> step(c, +1) }
             ACTION_PREV -> control(context) { c -> step(c, -1) }
             ACTION_STOP -> control(context) { c -> c.sendCustomCommand(PlaybackService.CMD_STOP, Bundle.EMPTY) }
+            ACTION_LIVE -> control(context) { c -> c.sendCustomCommand(PlaybackService.CMD_LIVE, Bundle.EMPTY) }
             ACTION_PLAY -> {
                 val id = intent.getStringExtra(EXTRA_ID) ?: return
                 control(context) { c -> playStation(c, id) }
@@ -138,8 +142,7 @@ class RadioWidget : AppWidgetProvider() {
             c.pause()
         } else {
             if (c.playbackState == Player.STATE_IDLE) c.prepare()
-            c.seekToDefaultPosition()
-            c.play()
+            c.play() // Sigue donde se pausó; «Ir al directo» salta al ahora.
         }
     }
 
@@ -170,6 +173,7 @@ class RadioWidget : AppWidgetProvider() {
         const val ACTION_NEXT = "com.carpio.radio.widget.NEXT"
         const val ACTION_PREV = "com.carpio.radio.widget.PREV"
         const val ACTION_STOP = "com.carpio.radio.widget.STOP"
+        const val ACTION_LIVE = "com.carpio.radio.widget.LIVE"
         const val EXTRA_ID = "station"
 
         private val CELLS = intArrayOf(R.id.cell1, R.id.cell2, R.id.cell3, R.id.cell4, R.id.cell5, R.id.cell6, R.id.cell7, R.id.cell8)
@@ -232,6 +236,7 @@ class RadioWidget : AppWidgetProvider() {
             val favorites: List<Station>,
             val logos: Map<String, Bitmap>,
             val accent: Int,
+            val lag: Lag = Lag(),
         )
 
         private suspend fun load(context: Context): State {
@@ -249,24 +254,25 @@ class RadioWidget : AppWidgetProvider() {
                 favorites = favorites,
                 logos = loaded.filterValues { it != null }.mapValues { it.value!! },
                 accent = accent,
+                lag = TimeShift.lag.value,
             )
         }
 
         fun build(context: Context, layout: WidgetLayout, s: State): RemoteViews {
             val v = RemoteViews(context.packageName, layout.res)
             val current = s.current
-            v.setOnClickPendingIntent(
-                R.id.now_info,
-                PendingIntent.getActivity(
-                    context, 0, Intent(context, MainActivity::class.java),
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                ),
+            val openApp = PendingIntent.getActivity(
+                context, 0, Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
+            v.setOnClickPendingIntent(R.id.now_info, openApp)
             v.setTextViewText(R.id.now_name, current?.name ?: "CarpioFM")
             v.setTextViewText(
                 R.id.now_song,
                 when {
                     current == null -> "Elige una emisora"
+                    s.lag.pausedSince != null -> "En pausa · sigue donde lo dejaste"
+                    s.playing && s.lag.isBehind -> "En diferido −${formatLag(s.lag.ms())}"
                     s.playing -> prettySong(s.song) ?: "En directo"
                     else -> "Toca ▶ para escuchar"
                 },
@@ -278,11 +284,33 @@ class RadioWidget : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.btn_toggle, broadcast(context, 1, ACTION_TOGGLE, null))
 
             when (layout) {
-                WidgetLayout.BAR -> v.setOnClickPendingIntent(R.id.btn_next, broadcast(context, 2, ACTION_NEXT, null))
+                WidgetLayout.BAR -> if (s.lag.isBehind) {
+                    // Con retraso, el botón pequeño pasa a ser «Ir al directo».
+                    v.setImageViewResource(R.id.btn_next, R.drawable.ic_widget_live)
+                    v.setContentDescription(R.id.btn_next, "Ir al directo")
+                    v.setOnClickPendingIntent(R.id.btn_next, broadcast(context, 5, ACTION_LIVE, null))
+                } else {
+                    v.setOnClickPendingIntent(R.id.btn_next, broadcast(context, 2, ACTION_NEXT, null))
+                }
                 WidgetLayout.CARD -> v.setImageViewBitmap(R.id.glow, glow(s.accent, 300, 300, 0.25f, 0.2f))
                 WidgetLayout.PLAYER -> {
                     v.setImageViewBitmap(R.id.glow, glow(s.accent, 400, 200, 0.12f, 0.3f))
-                    v.setViewVisibility(R.id.live, if (s.playing) View.VISIBLE else View.GONE)
+                    when {
+                        s.lag.isBehind -> {
+                            v.setViewVisibility(R.id.live, View.VISIBLE)
+                            v.setTextViewText(
+                                R.id.live_text,
+                                if (s.lag.pausedSince != null) "IR AL DIRECTO ⏭" else "−${formatLag(s.lag.ms())} · IR AL DIRECTO ⏭",
+                            )
+                            v.setOnClickPendingIntent(R.id.live, broadcast(context, 5, ACTION_LIVE, null))
+                        }
+                        s.playing -> {
+                            v.setViewVisibility(R.id.live, View.VISIBLE)
+                            v.setTextViewText(R.id.live_text, "EN DIRECTO")
+                            v.setOnClickPendingIntent(R.id.live, openApp)
+                        }
+                        else -> v.setViewVisibility(R.id.live, View.GONE)
+                    }
                     v.setOnClickPendingIntent(R.id.btn_prev, broadcast(context, 3, ACTION_PREV, null))
                     v.setOnClickPendingIntent(R.id.btn_next, broadcast(context, 2, ACTION_NEXT, null))
                     v.setOnClickPendingIntent(R.id.btn_stop, broadcast(context, 4, ACTION_STOP, null))

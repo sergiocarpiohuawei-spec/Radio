@@ -115,14 +115,18 @@ class PlayerConnection(context: Context) {
         if (c.isPlaying || (c.playWhenReady && c.playbackState == Player.STATE_BUFFERING)) c.pause()
         else {
             if (c.playbackState == Player.STATE_IDLE) c.prepare()
-            // En directo: al reanudar se vuelve al momento actual.
-            c.seekToDefaultPosition()
+            // Continúa donde se pausó (lo guardado mientras tanto); «Ir al directo» salta al ahora.
             c.play()
         }
     }
 
     fun next() = controller?.seekToNextMediaItem()
     fun previous() = controller?.seekToPreviousMediaItem()
+
+    /** Descarta lo guardado y vuelve a lo que se emite ahora. */
+    fun goLive() {
+        controller?.sendCustomCommand(PlaybackService.CMD_LIVE, Bundle.EMPTY)
+    }
 
     /** Igual que el botón ■ de la notificación: para y cierra todo. */
     fun stop() {
