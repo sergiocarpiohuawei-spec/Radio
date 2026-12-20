@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B · favoritas 4×3: lo que suena arriba y 8 favoritas con nombre; la que suena va marcada. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:clipToOutline="true"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:padding="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/now_info"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/now_logo"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView android:id="@+id/now_name" style="@style/WidgetTitle" android:textSize="16sp" android:text="CarpioFM" />
+                <TextView android:id="@+id/now_song" style="@style/WidgetSubtitle" android:textSize="12sp" android:text="Toca ▶ para escuchar" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <ImageView android:id="@+id/btn_stop" style="@style/WidgetGhostButton" android:layout_marginStart="6dp"
+            android:padding="13dp" android:contentDescription="Parar" android:src="@drawable/ic_widget_stop" />
+        <ImageView android:id="@+id/btn_toggle" style="@style/WidgetPlayButton" android:layout_marginStart="8dp" />
+    </LinearLayout>
+
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="12dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/widget_divider"
+        android:scaleType="fitXY" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="12dp" android:orientation="horizontal">
+        <LinearLayout android:id="@+id/cell1" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <ImageView android:id="@+id/fav1" android:layout_width="56dp" android:layout_height="56dp"
+                android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            <TextView android:id="@+id/fav1_name" style="@style/WidgetFavName" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/cell2" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <ImageView android:id="@+id/fav2" android:layout_width="56dp" android:layout_height="56dp"
+                android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            <TextView android:id="@+id/fav2_name" style="@style/WidgetFavName" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/cell3" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <ImageView android:id="@+id/fav3" android:layout_width="56dp" android:layout_height="56dp"
+                android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            <TextView android:id="@+id/fav3_name" style="@style/WidgetFavName" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/cell4" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <ImageView android:id="@+id/fav4" android:layout_width="56dp" android:layout_height="56dp"
+                android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            <TextView android:id="@+id/fav4_name" style="@style/WidgetFavName" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="10dp" android:orientation="horizontal">
+        <LinearLayout android:id="@+id/cell5" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <ImageView android:id="@+id/fav5" android:layout_width="56dp" android:layout_height="56dp"
+                android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            <TextView android:id="@+id/fav5_name" style="@style/WidgetFavName" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/cell6" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <ImageView android:id="@+id/fav6" android:layout_width="56dp" android:layout_height="56dp"
+                android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            <TextView android:id="@+id/fav6_name" style="@style/WidgetFavName" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/cell7" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <ImageView android:id="@+id/fav7" android:layout_width="56dp" android:layout_height="56dp"
+                android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            <TextView android:id="@+id/fav7_name" style="@style/WidgetFavName" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/cell8" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <ImageView android:id="@+id/fav8" android:layout_width="56dp" android:layout_height="56dp"
+                android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            <TextView android:id="@+id/fav8_name" style="@style/WidgetFavName" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

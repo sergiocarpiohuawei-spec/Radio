@@ -1,5 +1,11 @@
 # Novedades de CarpioFM
 
+## 1.1 — 20/12/2026
+- Widget nuevo que cambia según el tamaño que le des: barra (4×1), tarjeta (2×2), reproductor (4×2) o favoritas (4×3).
+- Reproductor: logo grande, fondo con el color de la emisora y botones de emisora anterior, play, siguiente y parar.
+- Favoritas: 8 emisoras con su logo y su nombre; la que suena va marcada en rojo.
+- La canción se ve en minúsculas normales: «Dua Lipa · Houdini».
+
 ## 1.0 — 17/12/2026
 - Nuevo en Ajustes › Sonido: «Volumen igualado». Todas las emisoras suenan parecido de alto (viene activado).
 - Nuevo en Ajustes › Sonido: «Empezar a sonar con Bluetooth». Al conectar los auriculares o el coche, suena la última emisora.

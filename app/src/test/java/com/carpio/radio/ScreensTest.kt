@@ -28,6 +28,7 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.NightMode
 import com.carpio.radio.data.AlarmConfig
+import com.carpio.radio.widget.RadioWidget
 import com.carpio.radio.data.Presets
 import com.carpio.radio.data.Station
 import com.carpio.radio.ui.BrandMark
@@ -185,21 +186,53 @@ class ScreensTest {
 
     @Test fun widget() {
         val ctx = paparazzi.context
-        val density = ctx.resources.displayMetrics.density
-        val frame = FrameLayout(ctx).apply { setPadding((16 * density).toInt(), (16 * density).toInt(), 0, 0) }
-        val w = LayoutInflater.from(ctx).inflate(R.layout.widget_radio, frame, false)
-        w.layoutParams = FrameLayout.LayoutParams((340 * density).toInt(), (150 * density).toInt())
-        w.findViewById<TextView>(R.id.now_name).text = "LOS40"
-        w.findViewById<TextView>(R.id.now_song).text = "DUA LIPA - HOUDINI"
-        fun logo() = android.graphics.drawable.LayerDrawable(
-            arrayOf(ctx.getDrawable(R.drawable.ic_launcher_background), ctx.getDrawable(R.drawable.ic_launcher_foreground)),
-        )
-        w.findViewById<ImageView>(R.id.now_logo).setImageDrawable(logo())
-        w.findViewById<ImageView>(R.id.btn_toggle).setImageResource(R.drawable.ic_widget_pause)
-        listOf(R.id.fav1, R.id.fav2, R.id.fav3, R.id.fav4).forEach {
-            w.findViewById<ImageView>(it).setImageDrawable(logo())
+        val d = ctx.resources.displayMetrics.density
+        fun px(dp: Int) = (dp * d).toInt()
+        val column = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(px(16), px(16), px(16), px(16))
+            setBackgroundColor(0xFF34405A.toInt())
         }
-        frame.addView(w)
-        paparazzi.snapshot(frame)
+        val los40 = favs.first { it.name == "LOS40" }
+        val accent = 0xFFF08C28.toInt()
+        fun add(layout: Int, w: Int, h: Int, fill: (android.view.View) -> Unit) {
+            val v = LayoutInflater.from(ctx).inflate(layout, column, false)
+            v.layoutParams = android.widget.LinearLayout.LayoutParams(px(w), px(h)).apply { bottomMargin = px(16) }
+            v.findViewById<TextView>(R.id.now_name).text = los40.name
+            v.findViewById<TextView>(R.id.now_song).text = com.carpio.radio.widget.prettySong("DUA LIPA - HOUDINI")
+            v.findViewById<ImageView>(R.id.now_logo).setImageBitmap(RadioWidget.tile(los40, null, false, false))
+            v.findViewById<ImageView>(R.id.btn_toggle).setImageResource(R.drawable.ic_widget_pause)
+            fill(v)
+            column.addView(v)
+        }
+        add(R.layout.widget_bar, 360, 64) {}
+        val row = android.widget.LinearLayout(ctx)
+        add(R.layout.widget_player, 360, 170) {
+            it.findViewById<ImageView>(R.id.glow).setImageBitmap(RadioWidget.glow(accent, 400, 200, 0.12f, 0.3f))
+        }
+        add(R.layout.widget_favs, 360, 280) { v ->
+            val ids = listOf(R.id.fav1, R.id.fav2, R.id.fav3, R.id.fav4, R.id.fav5, R.id.fav6, R.id.fav7, R.id.fav8)
+            val names = listOf(R.id.fav1_name, R.id.fav2_name, R.id.fav3_name, R.id.fav4_name,
+                R.id.fav5_name, R.id.fav6_name, R.id.fav7_name, R.id.fav8_name)
+            favs.take(8).forEachIndexed { i, st ->
+                val cur = st.id == los40.id
+                v.findViewById<ImageView>(ids[i]).setImageBitmap(RadioWidget.tile(st, null, cur, cur))
+                v.findViewById<TextView>(names[i]).text = st.name
+            }
+        }
+        add(R.layout.widget_card, 170, 170) {
+            it.findViewById<ImageView>(R.id.glow).setImageBitmap(RadioWidget.glow(accent, 300, 300, 0.25f, 0.2f))
+        }
+        paparazzi.snapshot(column)
+    }
+
+    @Test fun songIsPrettified() {
+        org.junit.Assert.assertEquals("Dua Lipa · Houdini", com.carpio.radio.widget.prettySong("DUA LIPA - HOUDINI"))
+        org.junit.Assert.assertEquals("Aitana · Las Babys", com.carpio.radio.widget.prettySong("Aitana - Las Babys"))
+        org.junit.Assert.assertEquals("Hoy por hoy", com.carpio.radio.widget.prettySong("Hoy por hoy"))
+        org.junit.Assert.assertEquals(com.carpio.radio.widget.WidgetLayout.BAR, com.carpio.radio.widget.WidgetLayout.forSize(300, 60))
+        org.junit.Assert.assertEquals(com.carpio.radio.widget.WidgetLayout.CARD, com.carpio.radio.widget.WidgetLayout.forSize(150, 150))
+        org.junit.Assert.assertEquals(com.carpio.radio.widget.WidgetLayout.PLAYER, com.carpio.radio.widget.WidgetLayout.forSize(300, 150))
+        org.junit.Assert.assertEquals(com.carpio.radio.widget.WidgetLayout.FAVORITES, com.carpio.radio.widget.WidgetLayout.forSize(300, 250))
     }
 }

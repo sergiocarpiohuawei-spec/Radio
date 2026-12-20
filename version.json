@@ -1,8 +1,18 @@
 {
-  "versionCode": 10000,
-  "versionName": "1.0",
+  "versionCode": 10100,
+  "versionName": "1.1",
   "apk": "apk/RadioCarpio.apk",
   "history": [
+    {
+      "code": 10100,
+      "name": "1.1",
+      "notes": [
+        "Widget nuevo que cambia según el tamaño que le des: barra (4×1), tarjeta (2×2), reproductor (4×2) o favoritas (4×3).",
+        "Reproductor: logo grande, fondo con el color de la emisora y botones de emisora anterior, play, siguiente y parar.",
+        "Favoritas: 8 emisoras con su logo y su nombre; la que suena va marcada en rojo.",
+        "La canción se ve en minúsculas normales: «Dua Lipa · Houdini»."
+      ]
+    },
     {
       "code": 10000,
       "name": "1.0",
