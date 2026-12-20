@@ -1,5 +1,10 @@
 # Novedades de CarpioFM
 
+## 1.07 — 20/12/2026
+- Se quita el despertador de Ajustes.
+- Ajustes: «Ver novedades» va debajo de «Buscar actualizaciones», que ahora ocupa todo el ancho.
+- Notificación y pantalla de bloqueo: vuelve el logo nítido de la emisora, ahora sobre un fondo con su color difuminado.
+
 ## 1.06 — 20/12/2026
 - Botón ■ Parar en el minirreproductor y en el reproductor completo.
 - Tras parar, al salir de la app se cierra del todo: no queda nada en las notificaciones.

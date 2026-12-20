@@ -26,7 +26,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 import com.carpio.radio.data.Repository
 import com.carpio.radio.playback.BluetoothReceiver
-import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Refresh
@@ -60,8 +59,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.carpio.radio.alarm.AlarmScheduler
-import com.carpio.radio.data.AlarmConfig
 import com.carpio.radio.data.Station
 import com.carpio.radio.ui.BrandMark
 import com.carpio.radio.ui.StationLogo
@@ -74,19 +71,14 @@ import java.util.Locale
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
-    alarm: AlarmConfig,
-    favorites: List<Station>,
     catalogSize: Int,
     catalogLoading: Boolean,
-    onAlarmChange: (AlarmConfig) -> Unit,
     onCheckUpdates: () -> Unit,
     onShowChangelog: () -> Unit,
     onRestorePresets: () -> Unit,
     onRefreshCatalog: () -> Unit,
     contentPadding: PaddingValues,
 ) {
-    var timeDialog by remember { mutableStateOf(false) }
-    var stationMenu by remember { mutableStateOf(false) }
     var restoreDone by remember { mutableStateOf(false) }
 
     Column(
@@ -109,94 +101,15 @@ fun SettingsScreen(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onCheckUpdates) {
-                    Icon(Icons.Rounded.SystemUpdate, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Buscar actualizaciones")
-                }
-                TextButton(onClick = onShowChangelog) { Text("Novedades") }
+            FilledTonalButton(onClick = onCheckUpdates, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.SystemUpdate, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Buscar actualizaciones")
             }
+            TextButton(onClick = onShowChangelog, modifier = Modifier.fillMaxWidth()) { Text("Ver novedades") }
         }
 
         SoundCard()
-
-        // ---- Despertador ----
-        SettingsCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Alarm, null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(12.dp))
-                Text("Despertador", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Switch(checked = alarm.enabled, onCheckedChange = { onAlarmChange(alarm.copy(enabled = it)) })
-            }
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = { timeDialog = true }, contentPadding = PaddingValues(0.dp)) {
-                Text(
-                    "%02d:%02d".format(alarm.hour, alarm.minute),
-                    fontSize = 48.sp, fontWeight = FontWeight.Light,
-                    color = if (alarm.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            val days = listOf(
-                Calendar.MONDAY to "L", Calendar.TUESDAY to "M", Calendar.WEDNESDAY to "X",
-                Calendar.THURSDAY to "J", Calendar.FRIDAY to "V", Calendar.SATURDAY to "S", Calendar.SUNDAY to "D",
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                days.forEach { (d, label) ->
-                    val on = d in alarm.days
-                    Surface(
-                        onClick = {
-                            onAlarmChange(alarm.copy(days = if (on) alarm.days - d else alarm.days + d))
-                        },
-                        shape = CircleShape,
-                        color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
-                        contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(label, style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (alarm.days.isEmpty()) "Sin días marcados: sonará solo una vez." else "Se repite los días marcados.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(12.dp))
-            val selected = favorites.firstOrNull { it.id == alarm.stationId } ?: favorites.firstOrNull()
-            Box {
-                OutlinedButton(onClick = { stationMenu = true }, shape = RoundedCornerShape(16.dp)) {
-                    selected?.let { StationLogo(it, 24.dp); Spacer(Modifier.width(8.dp)) }
-                    Text(selected?.name ?: "Elige una favorita")
-                    Icon(Icons.Rounded.ArrowDropDown, null)
-                }
-                DropdownMenu(expanded = stationMenu, onDismissRequest = { stationMenu = false }) {
-                    favorites.forEach { st ->
-                        DropdownMenuItem(
-                            leadingIcon = { StationLogo(st, 28.dp) },
-                            text = { Text(st.name) },
-                            onClick = { onAlarmChange(alarm.copy(stationId = st.id)); stationMenu = false },
-                        )
-                    }
-                }
-            }
-            AlarmScheduler.nextTrigger(alarm)?.let { at ->
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Próxima: " + SimpleDateFormat("EEEE d 'a las' HH:mm", Locale("es", "ES")).format(Date(at)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            Text(
-                "Si no hay conexión, suena el tono de alarma del móvil.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
 
         // ---- Emisoras ----
         SettingsCard {
@@ -226,11 +139,6 @@ fun SettingsScreen(
             }
         }
         Spacer(Modifier.height(24.dp))
-    }
-
-    if (timeDialog) TimeDialog(alarm.hour, alarm.minute, onDismiss = { timeDialog = false }) { h, m ->
-        onAlarmChange(alarm.copy(hour = h, minute = m, enabled = true))
-        timeDialog = false
     }
 }
 
@@ -289,16 +197,4 @@ private fun SettingsCard(content: @Composable () -> Unit) {
     ) {
         Column(Modifier.padding(20.dp)) { content() }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TimeDialog(hour: Int, minute: Int, onDismiss: () -> Unit, onPick: (Int, Int) -> Unit) {
-    val state = rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = true)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        text = { TimePicker(state = state) },
-        confirmButton = { TextButton(onClick = { onPick(state.hour, state.minute) }) { Text("Aceptar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
 }

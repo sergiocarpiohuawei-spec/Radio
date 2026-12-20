@@ -1,8 +1,17 @@
 {
-  "versionCode": 100600,
-  "versionName": "1.06",
+  "versionCode": 100700,
+  "versionName": "1.07",
   "apk": "apk/RadioCarpio.apk",
   "history": [
+    {
+      "code": 100700,
+      "name": "1.07",
+      "notes": [
+        "Se quita el despertador de Ajustes.",
+        "Ajustes: «Ver novedades» va debajo de «Buscar actualizaciones», que ahora ocupa todo el ancho.",
+        "Notificación y pantalla de bloqueo: vuelve el logo nítido de la emisora, ahora sobre un fondo con su color difuminado."
+      ]
+    },
     {
       "code": 100600,
       "name": "1.06",

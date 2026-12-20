@@ -15,16 +15,6 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 
-@Serializable
-data class AlarmConfig(
-    val enabled: Boolean = false,
-    val hour: Int = 7,
-    val minute: Int = 30,
-    /** Días de la semana con Calendar.MONDAY..Calendar.SUNDAY; vacío = solo una vez. */
-    val days: Set<Int> = setOf(2, 3, 4, 5, 6),
-    val stationId: String? = null,
-)
-
 /** Ajustes de sonido. */
 @Serializable
 data class SoundPrefs(
@@ -63,7 +53,6 @@ fun splitSong(raw: String?): Pair<String, String>? {
 private data class Saved(
     val favorites: List<Station> = Presets.all,
     val recents: List<Station> = emptyList(),
-    val alarm: AlarmConfig = AlarmConfig(),
     val lastSeenVersion: String? = null,
     val songs: List<Song> = emptyList(),
     val sound: SoundPrefs = SoundPrefs(),
@@ -94,8 +83,6 @@ object Repository {
     private val _catalogError = MutableStateFlow<String?>(null)
     val catalogError: StateFlow<String?> = _catalogError.asStateFlow()
 
-    private val _alarm = MutableStateFlow(AlarmConfig())
-    val alarm: StateFlow<AlarmConfig> = _alarm.asStateFlow()
 
     private val _songs = MutableStateFlow<List<Song>>(emptyList())
     /** Canciones escuchadas, la más reciente primero. */
@@ -121,7 +108,6 @@ object Repository {
         val saved = runCatching { json.decodeFromString<Saved>(stateFile.readText()) }.getOrElse { Saved() }
         _favorites.value = saved.favorites
         _recents.value = saved.recents
-        _alarm.value = saved.alarm
         lastSeenVersion = saved.lastSeenVersion
         _songs.value = saved.songs
         _sound.value = saved.sound
@@ -136,7 +122,7 @@ object Repository {
     }
 
     private fun save() {
-        val snapshot = Saved(_favorites.value, _recents.value, _alarm.value, lastSeenVersion, _songs.value, _sound.value)
+        val snapshot = Saved(_favorites.value, _recents.value, lastSeenVersion, _songs.value, _sound.value)
         scope.launch {
             synchronized(this@Repository) {
                 val tmp = File(stateFile.path + ".tmp")
@@ -321,12 +307,7 @@ object Repository {
         get() = _catalog.value.mapNotNull { it.zone }.groupingBy { it }.eachCount()
             .entries.sortedByDescending { it.value }.map { it.key }
 
-    // ---------- Despertador y versión ----------
-
-    fun setAlarm(config: AlarmConfig) {
-        _alarm.value = config
-        save()
-    }
+    // ---------- Ajustes y versión ----------
 
     fun setSound(prefs: SoundPrefs) {
         _sound.value = prefs

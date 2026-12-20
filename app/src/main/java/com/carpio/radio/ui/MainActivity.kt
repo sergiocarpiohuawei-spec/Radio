@@ -77,7 +77,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
-import com.carpio.radio.alarm.AlarmScheduler
 import com.carpio.radio.data.Repository
 import com.carpio.radio.playback.PlaybackEvents
 import com.carpio.radio.playback.SleepTimer
@@ -158,7 +157,6 @@ private fun RadioApp(connection: PlayerConnection) {
     val catalog by Repository.catalog.collectAsState()
     val loading by Repository.catalogLoading.collectAsState()
     val catalogError by Repository.catalogError.collectAsState()
-    val alarm by Repository.alarm.collectAsState()
     val message by PlaybackEvents.message.collectAsState()
     val notFound by PlaybackEvents.notFound.collectAsState()
     val castDevice by PlaybackEvents.castDevice.collectAsState()
@@ -182,7 +180,7 @@ private fun RadioApp(connection: PlayerConnection) {
         mutableStateOf(Repository.lastSeenVersion != Updater.currentVersion)
     }
 
-    // Notificaciones (Android 13+) para los controles y el despertador.
+    // Notificaciones (Android 13+) para los controles de la radio.
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -267,14 +265,8 @@ private fun RadioApp(connection: PlayerConnection) {
     ) { padding ->
         if (settings) {
             SettingsScreen(
-                alarm = alarm,
-                favorites = favorites,
                 catalogSize = catalog.size,
                 catalogLoading = loading,
-                onAlarmChange = {
-                    Repository.setAlarm(it)
-                    AlarmScheduler.schedule(context, it)
-                },
                 onCheckUpdates = { updateDialog = true },
                 onShowChangelog = { changelogDialog = true },
                 onRestorePresets = Repository::restorePresets,

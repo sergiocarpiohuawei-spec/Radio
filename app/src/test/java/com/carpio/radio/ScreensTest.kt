@@ -4,6 +4,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -28,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.NightMode
-import com.carpio.radio.data.AlarmConfig
 import com.carpio.radio.widget.RadioWidget
 import com.carpio.radio.data.Presets
 import com.carpio.radio.data.Station
@@ -181,7 +185,7 @@ class ScreensTest {
                 androidx.activity.compose.LocalActivityResultRegistryOwner provides owner,
             ) {
                 Surface(Modifier.fillMaxSize()) {
-                    SettingsScreen(AlarmConfig(enabled = true, stationId = "preset:ser"), favs, 1767, false, {}, {}, {}, {}, {},
+                    SettingsScreen(1767, false, {}, {}, {}, {},
                         androidx.compose.foundation.layout.PaddingValues(top = 32.dp))
                 }
             }
@@ -257,5 +261,63 @@ class ScreensTest {
         org.junit.Assert.assertEquals(com.carpio.radio.widget.WidgetLayout.PLAYER, com.carpio.radio.widget.WidgetLayout.forSize(300, 150))
         org.junit.Assert.assertEquals(com.carpio.radio.widget.WidgetLayout.FAVORITES, com.carpio.radio.widget.WidgetLayout.forSize(300, 250))
         org.junit.Assert.assertEquals(com.carpio.radio.widget.WidgetLayout.FAVORITES_TALL, com.carpio.radio.widget.WidgetLayout.forSize(300, 320))
+    }
+
+    @Test fun artworkPreview() = paparazzi.snapshot {
+        fun logo(bg: Int, fg: Int, text: String): android.graphics.Bitmap {
+            val b = android.graphics.Bitmap.createBitmap(300, 300, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(b)
+            c.drawColor(bg)
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.color = fg
+            c.drawCircle(150f, 120f, 70f, p)
+            p.textSize = 64f; p.textAlign = android.graphics.Paint.Align.CENTER; p.isFakeBoldText = true
+            c.drawText(text, 150f, 270f, p)
+            return b
+        }
+        val arts = listOf(
+            com.carpio.radio.playback.Artwork.composeBitmap(logo(android.graphics.Color.WHITE, 0xFF1565C0.toInt(), "SER")),
+            com.carpio.radio.playback.Artwork.composeBitmap(logo(0xFFF57C00.toInt(), android.graphics.Color.WHITE, "40")),
+        )
+        RadioTheme {
+            Surface(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) {
+                    Text("Imagen para notificación y pantalla de bloqueo", style = MaterialTheme.typography.titleMedium)
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+                    androidx.compose.foundation.layout.Row {
+                        arts.forEach {
+                            androidx.compose.foundation.Image(
+                                it.asImageBitmap(), null,
+                                Modifier.size(170.dp).padding(6.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)),
+                            )
+                        }
+                    }
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
+                    Text("Así queda de fondo en la pantalla de bloqueo (Android 13+)", style = MaterialTheme.typography.titleMedium)
+                    arts.forEachIndexed { i, art ->
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.padding(top = 12.dp).fillMaxWidth().height(150.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),
+                        ) {
+                            androidx.compose.foundation.Image(
+                                art.asImageBitmap(), null, Modifier.fillMaxSize(),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            )
+                            androidx.compose.foundation.layout.Box(
+                                Modifier.fillMaxSize().background(
+                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                        listOf(androidx.compose.ui.graphics.Color(0xDD000000), androidx.compose.ui.graphics.Color(0x33000000)),
+                                    ),
+                                ),
+                            )
+                            androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) {
+                                Text(if (i == 0) "Cadena SER" else "LOS40", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium)
+                                Text(if (i == 0) "Hoy por hoy" else "En directo", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

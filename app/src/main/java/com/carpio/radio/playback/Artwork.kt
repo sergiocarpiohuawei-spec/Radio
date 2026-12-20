@@ -2,7 +2,6 @@ package com.carpio.radio.playback
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.os.Build
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -42,49 +41,59 @@ object Artwork {
         return bytes
     }
 
-    private fun compose(source: Bitmap): ByteArray {
+    internal fun compose(source: Bitmap): ByteArray = encode(composeBitmap(source))
+
+    /**
+     * Fondo: el color de la emisora muy difuminado. Encima, nítido y centrado, el logo
+     * sobre una tarjeta redondeada de su propio color de fondo.
+     */
+    internal fun composeBitmap(source: Bitmap): Bitmap {
         val logo = if (source.config == Bitmap.Config.HARDWARE) source.copy(Bitmap.Config.ARGB_8888, false) else source
         val edge = edgeColor(logo)
         val accent = accentColor(logo) ?: edge
         val size = 512
-        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
-        val sameTone = distance(edge, accent) < 70
-        val area: RectF
-        if (sameTone) {
-            // Logo a sangre (p. ej. fondo naranja): se rellena con su propio color.
-            canvas.drawColor(edge)
-            area = RectF(64f, 64f, size - 64f, size - 64f)
-        } else {
-            // Logo sobre fondo claro: tarjeta con su fondo encima del color de la emisora.
-            canvas.drawColor(accent)
-            paint.color = edge
-            canvas.drawRoundRect(RectF(52f, 52f, size - 52f, size - 52f), 76f, 76f, paint)
-            area = RectF(96f, 96f, size - 96f, size - 96f)
-        }
-        val scale = minOf(area.width() / logo.width, area.height() / logo.height)
-        val w = logo.width * scale
-        val h = logo.height * scale
-        val dst = RectF(area.centerX() - w / 2, area.centerY() - h / 2, area.centerX() + w / 2, area.centerY() + h / 2)
-        canvas.drawBitmap(logo, null, dst, paint)
+        // 1) Color de fondo: los colores del logo fundidos en un degradado suave.
+        // Si el logo es todo de un color, el fondo va algo más oscuro para que se vea la tarjeta.
+        val main = if (distance(edge, accent) < 70) androidx.core.graphics.ColorUtils.blendARGB(edge, Color.BLACK, 0.3f) else accent
+        val light = androidx.core.graphics.ColorUtils.blendARGB(main, edge, 0.35f)
+        val dark = androidx.core.graphics.ColorUtils.blendARGB(main, Color.BLACK, 0.45f)
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        canvas.drawColor(main)
+        paint.shader = android.graphics.RadialGradient(
+            size * 0.5f, size * 0.42f, size * 0.85f,
+            intArrayOf(light, main, dark), floatArrayOf(0f, 0.5f, 1f), android.graphics.Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
+        paint.shader = null
 
-        // Android 13 y posteriores usan la imagen como fondo de la pantalla de bloqueo:
-        // ahí va el color del logo muy difuminado, sin el logo encima.
-        val final = if (Build.VERSION.SDK_INT >= 33) blur(out, size) else out
-        return ByteArrayOutputStream().use { stream ->
-            final.compress(Bitmap.CompressFormat.PNG, 100, stream)
+        // 2) Tarjeta nítida con el logo.
+        val inset = size * 0.17f
+        val card = RectF(inset, inset, size - inset, size - inset)
+        val radius = card.width() * 0.2f
+        paint.color = 0x59000000
+        canvas.drawRoundRect(RectF(card.left, card.top + 10f, card.right, card.bottom + 10f), radius, radius, paint)
+        paint.color = edge
+        canvas.drawRoundRect(card, radius, radius, paint)
+        val pad = card.width() * 0.12f
+        canvas.drawBitmap(logo, null, fit(logo, RectF(card.left + pad, card.top + pad, card.right - pad, card.bottom - pad)), paint)
+        return out
+    }
+
+    private fun fit(bmp: Bitmap, area: RectF): RectF {
+        val scale = minOf(area.width() / bmp.width, area.height() / bmp.height)
+        val w = bmp.width * scale
+        val h = bmp.height * scale
+        return RectF(area.centerX() - w / 2, area.centerY() - h / 2, area.centerX() + w / 2, area.centerY() + h / 2)
+    }
+
+    private fun encode(bmp: Bitmap): ByteArray =
+        ByteArrayOutputStream().use { stream ->
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, stream)
             stream.toByteArray()
         }
-    }
-
-    private fun blur(src: Bitmap, size: Int): Bitmap {
-        var b = Bitmap.createScaledBitmap(src, 3, 3, true)
-        b = Bitmap.createScaledBitmap(b, 12, 12, true)
-        b = Bitmap.createScaledBitmap(b, 48, 48, true)
-        return Bitmap.createScaledBitmap(b, size, size, true)
-    }
 
     /** Media de los píxeles del borde del logo (los transparentes cuentan como blanco). */
     fun edgeColor(bmp: Bitmap): Int {

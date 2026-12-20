@@ -3,7 +3,6 @@ package com.carpio.radio.playback
 import android.app.PendingIntent
 import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
-import android.media.RingtoneManager
 import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.cast.CastPlayer
@@ -306,7 +305,7 @@ class PlaybackService : MediaLibraryService() {
             val url = item.mediaMetadata.extras?.getString(EXTRA_URL) ?: return
             val id = item.mediaId
             attempts.remove(id); refreshed.remove(id); retryRounds.remove(id)
-            if (!id.startsWith("alarm:")) Repository.markWorking(id, url)
+            Repository.markWorking(id, url)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -347,10 +346,6 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             trackLag()
-            if (!playWhenReady && PlaybackEvents.alarmRinging.value) {
-                PlaybackEvents.alarmRinging.value = false
-                exo.repeatMode = Player.REPEAT_MODE_OFF
-            }
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -384,7 +379,7 @@ class PlaybackService : MediaLibraryService() {
     /** Cuenta al widget de la pantalla de inicio qué suena. */
     private fun publishWidget() {
         val item = active.currentMediaItem
-        val id = item?.mediaId?.takeUnless { it.startsWith("alarm:") }
+        val id = item?.mediaId
         if (id != null) NowPlaying.stationId = id
         NowPlaying.playing = item != null && (active.isPlaying ||
             (active.playWhenReady && active.playbackState == Player.STATE_BUFFERING))
@@ -418,7 +413,6 @@ class PlaybackService : MediaLibraryService() {
         val player = active
         val item = player.currentMediaItem ?: return
         val id = item.mediaId
-        if (id.startsWith("alarm:")) return
         val st = Repository.find(id) ?: return
         val forCast = player !== exo
         val urls = candidateUrls(st, forCast)
@@ -449,10 +443,6 @@ class PlaybackService : MediaLibraryService() {
     private fun retryLater(player: Player, st: Station, forCast: Boolean) {
         val rounds = (retryRounds[st.id] ?: 0) + 1
         retryRounds[st.id] = rounds
-        if (PlaybackEvents.alarmRinging.value) {
-            playAlarmTone()
-            return
-        }
         if (rounds > 2) {
             Repository.markBroken(st.id)
             retryRounds.remove(st.id)
@@ -483,20 +473,6 @@ class PlaybackService : MediaLibraryService() {
         player.replaceMediaItem(index, st.toMediaItem(url, forCast))
         player.prepare()
         player.play()
-    }
-
-    private fun playAlarmTone() {
-        val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
-        if (active !== exo) switchTo(exo)
-        exo.setMediaItem(
-            MediaItem.Builder().setMediaId("alarm:tone").setUri(uri)
-                .setMediaMetadata(MediaMetadata.Builder().setTitle("Despertador").build())
-                .build()
-        )
-        exo.repeatMode = Player.REPEAT_MODE_ONE
-        exo.prepare()
-        exo.play()
     }
 
     // ---------------- Temporizador ----------------
@@ -639,7 +615,6 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun resolve(item: MediaItem): MediaItem? {
-        if (item.mediaId.startsWith("alarm:")) return item
         val st = Repository.find(item.mediaId) ?: return item.takeIf { it.localConfiguration != null }
         val forCast = active !== exo
         return st.toMediaItem(if (forCast) st.castUrl() else st.primaryUrl, forCast)
@@ -714,8 +689,6 @@ class PlaybackService : MediaLibraryService() {
     private fun stopAll(endCast: Boolean = true) {
         SleepTimer.cancel()
         resetShift()
-        PlaybackEvents.alarmRinging.value = false
-        exo.repeatMode = Player.REPEAT_MODE_OFF
         if (endCast && active !== exo) {
             runCatching { CastContext.getSharedInstance(this).sessionManager.endCurrentSession(true) }
         }
