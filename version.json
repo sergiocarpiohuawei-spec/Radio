@@ -1,8 +1,17 @@
 {
-  "versionCode": 100200,
-  "versionName": "1.02",
+  "versionCode": 100300,
+  "versionName": "1.03",
   "apk": "apk/RadioCarpio.apk",
   "history": [
+    {
+      "code": 100300,
+      "name": "1.03",
+      "notes": [
+        "Widget: mientras suena una radio, el fondo toma el color de su logo, muy difuminado.",
+        "Widget: botón «Ir al directo» siempre a mano (atenuado si ya estás en directo). El botón rojo es play o pausa según esté sonando.",
+        "Widget: fuera el texto «Toca ▶ para escuchar»; con la radio parada solo se ve el nombre."
+      ]
+    },
     {
       "code": 100200,
       "name": "1.02",

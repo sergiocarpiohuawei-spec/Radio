@@ -1,5 +1,10 @@
 # Novedades de CarpioFM
 
+## 1.03 — 20/12/2026
+- Widget: mientras suena una radio, el fondo toma el color de su logo, muy difuminado.
+- Widget: botón «Ir al directo» siempre a mano (atenuado si ya estás en directo). El botón rojo es play o pausa según esté sonando.
+- Widget: fuera el texto «Toca ▶ para escuchar»; con la radio parada solo se ve el nombre.
+
 ## 1.02 — 20/12/2026
 - Widget de favoritas: si solo cabe una fila, muestra 4 favoritas sin asomar la fila de abajo. Estirándolo más, salen las 8.
 

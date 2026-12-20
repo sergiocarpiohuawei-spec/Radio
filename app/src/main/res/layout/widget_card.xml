@@ -50,6 +50,9 @@
                 <TextView android:id="@+id/now_song" style="@style/WidgetSubtitle" android:textSize="12sp" android:text="Toca ▶" />
             </LinearLayout>
 
+            <ImageView android:id="@+id/btn_live" style="@style/WidgetGhostButton" android:layout_width="36dp"
+                android:layout_height="36dp" android:layout_marginEnd="6dp" android:padding="9dp"
+                android:contentDescription="Ir al directo" android:src="@drawable/ic_widget_live" />
             <ImageView android:id="@+id/btn_toggle" style="@style/WidgetPlayButton" />
         </LinearLayout>
     </LinearLayout>

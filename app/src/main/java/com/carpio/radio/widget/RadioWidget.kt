@@ -271,16 +271,27 @@ class RadioWidget : AppWidgetProvider() {
             )
             v.setOnClickPendingIntent(R.id.now_info, openApp)
             v.setTextViewText(R.id.now_name, current?.name ?: "CarpioFM")
-            v.setTextViewText(
-                R.id.now_song,
-                when {
-                    current == null -> "Elige una emisora"
-                    s.lag.pausedSince != null -> "En pausa · sigue donde lo dejaste"
-                    s.playing && s.lag.isBehind -> "En diferido −${formatLag(s.lag.ms())}"
-                    s.playing -> prettySong(s.song) ?: "En directo"
-                    else -> "Toca ▶ para escuchar"
-                },
-            )
+            val subtitle = when {
+                current == null -> "Elige una emisora"
+                s.lag.pausedSince != null -> "En pausa"
+                s.playing && s.lag.isBehind -> "En diferido −${formatLag(s.lag.ms())}"
+                s.playing -> prettySong(s.song) ?: "En directo"
+                else -> null // Parada: solo el nombre, sin textos de ayuda.
+            }
+            v.setTextViewText(R.id.now_song, subtitle ?: "")
+            v.setViewVisibility(R.id.now_song, if (subtitle == null) View.GONE else View.VISIBLE)
+
+            // Fondo: mientras suena (o está en pausa), el logo de la emisora muy difuminado.
+            val active = current != null && (s.playing || s.lag.pausedSince != null)
+            val (bw, bh) = if (layout == WidgetLayout.CARD) 300 to 300 else 400 to 200
+            if (active) v.setImageViewBitmap(R.id.glow, blurred(current!!, s.logos[current.id], bw, bh))
+            else v.setImageViewResource(R.id.glow, android.R.color.transparent)
+
+            // «Ir al directo»: siempre a mano; atenuado cuando ya se está en directo.
+            if (layout != WidgetLayout.PLAYER) {
+                v.setOnClickPendingIntent(R.id.btn_live, broadcast(context, 5, ACTION_LIVE, null))
+                v.setFloat(R.id.btn_live, "setAlpha", if (s.lag.isBehind) 1f else 0.35f)
+            }
             v.setImageViewBitmap(R.id.now_logo, if (current != null) tile(current, s.logos[current.id], false, false) else brandTile(context))
 
             v.setImageViewResource(R.id.btn_toggle, if (s.playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
@@ -288,17 +299,10 @@ class RadioWidget : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.btn_toggle, broadcast(context, 1, ACTION_TOGGLE, null))
 
             when (layout) {
-                WidgetLayout.BAR -> if (s.lag.isBehind) {
-                    // Con retraso, el botón pequeño pasa a ser «Ir al directo».
-                    v.setImageViewResource(R.id.btn_next, R.drawable.ic_widget_live)
-                    v.setContentDescription(R.id.btn_next, "Ir al directo")
-                    v.setOnClickPendingIntent(R.id.btn_next, broadcast(context, 5, ACTION_LIVE, null))
-                } else {
-                    v.setOnClickPendingIntent(R.id.btn_next, broadcast(context, 2, ACTION_NEXT, null))
-                }
-                WidgetLayout.CARD -> v.setImageViewBitmap(R.id.glow, glow(s.accent, 300, 300, 0.25f, 0.2f))
+                WidgetLayout.BAR -> v.setOnClickPendingIntent(R.id.btn_next, broadcast(context, 2, ACTION_NEXT, null))
+                // En la tarjeta pequeña no cabe todo: «Ir al directo» solo cuando hace falta.
+                WidgetLayout.CARD -> v.setViewVisibility(R.id.btn_live, if (s.lag.isBehind) View.VISIBLE else View.GONE)
                 WidgetLayout.PLAYER -> {
-                    v.setImageViewBitmap(R.id.glow, glow(s.accent, 400, 200, 0.12f, 0.3f))
                     when {
                         s.lag.isBehind -> {
                             v.setViewVisibility(R.id.live, View.VISIBLE)
@@ -431,6 +435,24 @@ class RadioWidget : AppWidgetProvider() {
         /** Sin emisora: el logo de la app. */
         private fun brandTile(context: Context): Bitmap =
             context.getDrawable(R.mipmap.ic_launcher)!!.toBitmap(168, 168)
+
+        /**
+         * Fondo con el logo de la emisora muy difuminado: lo que importa es su color. Se reduce
+         * a unos pocos píxeles y se vuelve a ampliar suavizando, y se oscurece para que el texto se lea.
+         */
+        fun blurred(st: Station, logo: Bitmap?, w: Int, h: Int): Bitmap {
+            val src = tile(st, logo, false, false)
+            var b = Bitmap.createScaledBitmap(src, 3, 3, true)
+            b = Bitmap.createScaledBitmap(b, 12, 12, true)
+            b = Bitmap.createScaledBitmap(b, 48, 48, true)
+            val out = Bitmap.createScaledBitmap(b, w, h, true).copy(Bitmap.Config.ARGB_8888, true)
+            val canvas = Canvas(out)
+            canvas.drawColor(0x8C0E0F13.toInt()) // velo oscuro del estilo de la app
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            paint.shader = LinearGradient(0f, 0f, w * 0.9f, 0f, 0x00000000, 0x55000000, Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+            return out
+        }
 
         /** Fondo con un resplandor del color de la emisora, que se va apagando hacia la derecha. */
         fun glow(accent: Int, w: Int, h: Int, cx: Float, cy: Float): Bitmap {

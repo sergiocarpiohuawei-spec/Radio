@@ -211,7 +211,6 @@ class ScreensTest {
             setBackgroundColor(0xFF34405A.toInt())
         }
         val los40 = favs.first { it.name == "LOS40" }
-        val accent = 0xFFF08C28.toInt()
         fun add(layout: Int, w: Int, h: Int, fill: (android.view.View) -> Unit) {
             val v = LayoutInflater.from(ctx).inflate(layout, column, false)
             v.layoutParams = android.widget.LinearLayout.LayoutParams(px(w), px(h)).apply { bottomMargin = px(16) }
@@ -219,15 +218,17 @@ class ScreensTest {
             v.findViewById<TextView>(R.id.now_song).text = com.carpio.radio.widget.prettySong("DUA LIPA - HOUDINI")
             v.findViewById<ImageView>(R.id.now_logo).setImageBitmap(RadioWidget.tile(los40, null, false, false))
             v.findViewById<ImageView>(R.id.btn_toggle).setImageResource(R.drawable.ic_widget_pause)
+            val (bw, bh) = if (layout == R.layout.widget_card) 300 to 300 else 400 to 200
+            v.findViewById<ImageView>(R.id.glow).setImageBitmap(RadioWidget.blurred(los40, null, bw, bh))
+            v.findViewById<ImageView>(R.id.btn_live)?.alpha = 0.35f
             fill(v)
             column.addView(v)
         }
         add(R.layout.widget_bar, 360, 64) {}
         val row = android.widget.LinearLayout(ctx)
-        add(R.layout.widget_player, 360, 170) {
-            it.findViewById<ImageView>(R.id.glow).setImageBitmap(RadioWidget.glow(accent, 400, 200, 0.12f, 0.3f))
-        }
-        add(R.layout.widget_favs, 360, 280) { v ->
+        add(R.layout.widget_player, 360, 170) {}
+        add(R.layout.widget_favs, 360, 190) { v ->
+            v.findViewById<android.view.View>(R.id.fav_row2).visibility = android.view.View.GONE
             val ids = listOf(R.id.fav1, R.id.fav2, R.id.fav3, R.id.fav4, R.id.fav5, R.id.fav6, R.id.fav7, R.id.fav8)
             val names = listOf(R.id.fav1_name, R.id.fav2_name, R.id.fav3_name, R.id.fav4_name,
                 R.id.fav5_name, R.id.fav6_name, R.id.fav7_name, R.id.fav8_name)
@@ -237,9 +238,7 @@ class ScreensTest {
                 v.findViewById<TextView>(names[i]).text = st.name
             }
         }
-        add(R.layout.widget_card, 170, 170) {
-            it.findViewById<ImageView>(R.id.glow).setImageBitmap(RadioWidget.glow(accent, 300, 300, 0.25f, 0.2f))
-        }
+        add(R.layout.widget_card, 170, 170) {}
         paparazzi.snapshot(column)
     }
 
