@@ -137,12 +137,40 @@ class PlaybackService : MediaLibraryService() {
             .build()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession {
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? {
         if (sessionClosed) {
+            // Tras Parar solo se vuelve a abrir para la propia app, el coche o el asistente;
+            // si el sistema (p. ej. la pantalla de bloqueo) llama, sigue cerrada y no aparece.
+            if (controllerInfo.packageName !in reopeners && controllerInfo.packageName != packageName) return null
             session = buildSession()
             sessionClosed = false
         }
         return session
+    }
+
+    private val reopeners = setOf(
+        "com.google.android.projection.gearhead", // Android Auto
+        "com.android.car.media",
+        "com.google.android.carassistant",
+        "com.google.android.googlequicksearchbox", // Asistente de Google
+    )
+
+    /**
+     * Si la radio está parada y ya no queda nadie usándola (al salir de la app, por ejemplo),
+     * se cierra del todo: nada en notificaciones ni en la pantalla de bloqueo.
+     */
+    private fun closeIfIdle() {
+        if (sessionClosed || !isStopped()) return
+        val users = session.connectedControllers.filterNot {
+            session.isMediaNotificationController(it) || it.packageName == "com.android.systemui"
+        }
+        if (users.isNotEmpty()) return
+        sessionClosed = true
+        removeSession(session)
+        session.release()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        NotificationManagerCompat.from(this).cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
+        stopSelf()
     }
 
     /** Parada (no en pausa): sin emisora cargada, o detenida y sin intención de sonar. */
@@ -183,6 +211,10 @@ class PlaybackService : MediaLibraryService() {
      * muestren siempre el nombre de la emisora como título y la canción o programa debajo.
      */
     private inner class RadioPlayer(player: Player) : ForwardingPlayer(player) {
+        // Sin duración: la pantalla de bloqueo no pinta la barra de progreso (en la radio no sirve).
+        override fun getDuration(): Long = C.TIME_UNSET
+        override fun getContentDuration(): Long = C.TIME_UNSET
+
         override fun getMediaMetadata(): MediaMetadata {
             val stream = super.getMediaMetadata()
             val item = currentMediaItem?.mediaMetadata
@@ -499,10 +531,25 @@ class PlaybackService : MediaLibraryService() {
                 .add(CMD_STOP)
                 .add(CMD_LIVE)
                 .build()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            val builder = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            if (session.isMediaNotificationController(controller)) {
+                // Notificación y pantalla de bloqueo: sin barra para mover la reproducción.
+                builder.setAvailablePlayerCommands(
+                    MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
+                        .remove(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+                        .remove(Player.COMMAND_SEEK_BACK)
+                        .remove(Player.COMMAND_SEEK_FORWARD)
+                        .build()
+                )
+            }
+            return builder
                 .setAvailableSessionCommands(commands)
                 .setCustomLayout(customLayout(TimeShift.lag.value))
                 .build()
+        }
+
+        override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
+            scope.launch { delay(1_500); closeIfIdle() }
         }
 
         override fun onCustomCommand(

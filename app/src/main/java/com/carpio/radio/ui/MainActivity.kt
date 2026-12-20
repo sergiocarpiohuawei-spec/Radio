@@ -251,7 +251,7 @@ private fun RadioApp(connection: PlayerConnection) {
         },
         bottomBar = {
             if (!settings && !songsPage) Column {
-                MiniPlayer(ui, onOpen = { playerOpen = true }, onToggle = connection::togglePlay, shift = shift, onGoLive = connection::goLive)
+                MiniPlayer(ui, onOpen = { playerOpen = true }, onToggle = connection::togglePlay, shift = shift, onGoLive = connection::goLive, onStop = connection::stop)
                 NavigationBar {
                     NavigationBarItem(
                         selected = tab == 0, onClick = { tab = 0 },
@@ -347,6 +347,7 @@ private fun RadioApp(connection: PlayerConnection) {
         onToggleFavorite = { ui.station?.let(Repository::toggleFavorite) },
         onSleep = { m -> if (m == null) SleepTimer.cancel() else SleepTimer.start(m) },
         onGoLive = connection::goLive,
+        onStop = { connection.stop(); playerOpen = false },
         shift = shift,
         onSeekBehind = connection::seekBehind,
     )

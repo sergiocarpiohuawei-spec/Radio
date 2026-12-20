@@ -1,8 +1,19 @@
 {
-  "versionCode": 100500,
-  "versionName": "1.05",
+  "versionCode": 100600,
+  "versionName": "1.06",
   "apk": "apk/RadioCarpio.apk",
   "history": [
+    {
+      "code": 100600,
+      "name": "1.06",
+      "notes": [
+        "Botón ■ Parar en el minirreproductor y en el reproductor completo.",
+        "Tras parar, al salir de la app se cierra del todo: no queda nada en las notificaciones.",
+        "Pantalla de bloqueo sin barra de progreso (en la radio no sirve).",
+        "Pantalla de bloqueo con el color del logo de la emisora, muy difuminado, de fondo (Android 13 o posterior).",
+        "Cuando vas por detrás del directo pone «En diferido» en lugar de «En directo»."
+      ]
+    },
     {
       "code": 100500,
       "name": "1.05",

@@ -1,5 +1,12 @@
 # Novedades de CarpioFM
 
+## 1.06 — 20/12/2026
+- Botón ■ Parar en el minirreproductor y en el reproductor completo.
+- Tras parar, al salir de la app se cierra del todo: no queda nada en las notificaciones.
+- Pantalla de bloqueo sin barra de progreso (en la radio no sirve).
+- Pantalla de bloqueo con el color del logo de la emisora, muy difuminado, de fondo (Android 13 o posterior).
+- Cuando vas por detrás del directo pone «En diferido» en lugar de «En directo».
+
 ## 1.05 — 20/12/2026
 - La barra del diferido ya no aparece y desaparece: está siempre en el reproductor completo (si aún no se puede mover, sale desactivada).
 - La barra solo está en el reproductor completo; en la página principal queda un botón pequeño «−2:48 ⏭» junto al play.

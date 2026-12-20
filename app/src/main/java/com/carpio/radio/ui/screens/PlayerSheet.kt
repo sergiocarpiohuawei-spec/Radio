@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -86,6 +87,7 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
     shift: ShiftInfo? = null,
     onGoLive: () -> Unit = {},
+    onStop: () -> Unit = {},
 ) {
     val st = ui.station ?: return
     val scheme = MaterialTheme.colorScheme
@@ -114,7 +116,8 @@ fun MiniPlayer(
                     Text(
                         // El retraso va en su propia fila (abajo); aquí la canción o «En pausa».
                         (if (rememberLag().first.pausedSince != null) "En pausa" else null)
-                            ?: ui.nowPlaying ?: if (ui.isBuffering) "Conectando…" else "En directo",
+                            ?: ui.nowPlaying ?: if (ui.isBuffering) "Conectando…"
+                            else if ((shift?.behindMs ?: rememberLag().second) >= 2_000) "En diferido" else "En directo",
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         color = onContainer.copy(alpha = 0.8f),
@@ -125,6 +128,9 @@ fun MiniPlayer(
                 if (behind >= 2_000) {
                     LagButton(behind, onGoLive, Modifier.padding(end = 8.dp))
                 } else if (ui.isPlaying) Equalizer(onContainer, Modifier.padding(end = 8.dp))
+                IconButton(onClick = onStop, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Rounded.Stop, "Parar", tint = onContainer)
+                }
                 FilledIconButton(
                     onClick = onToggle, modifier = Modifier.size(48.dp),
                     colors = IconButtonDefaults.filledIconButtonColors(
@@ -156,6 +162,7 @@ fun PlayerSheet(
     onGoLive: () -> Unit = {},
     shift: ShiftInfo? = null,
     onSeekBehind: (Long) -> Unit = {},
+    onStop: () -> Unit = {},
 ) {
     val st = ui.station ?: return
     val scheme = MaterialTheme.colorScheme
@@ -168,7 +175,7 @@ fun PlayerSheet(
         PlayerContent(
             ui, isFavorite, castDevice, sleepEndAt, onToggle, onNext, onPrevious, onToggleFavorite,
             onSleepClick = { sleepDialog = true }, onGoLive = onGoLive,
-            shift = shift, onSeekBehind = onSeekBehind,
+            shift = shift, onSeekBehind = onSeekBehind, onStop = onStop,
         )
     }
     if (sleepDialog) SleepDialog(
@@ -193,6 +200,7 @@ fun PlayerContent(
     onGoLive: () -> Unit = {},
     shift: ShiftInfo? = null,
     onSeekBehind: (Long) -> Unit = {},
+    onStop: () -> Unit = {},
 ) {
     val st = ui.station ?: return
     val scheme = MaterialTheme.colorScheme
@@ -219,7 +227,8 @@ fun PlayerContent(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            ui.nowPlaying ?: if (ui.isBuffering) "Conectando…" else "En directo",
+            ui.nowPlaying ?: if (ui.isBuffering) "Conectando…"
+            else if ((shift?.behindMs ?: rememberLag().second) >= 2_000) "En diferido" else "En directo",
             style = MaterialTheme.typography.bodyLarge,
             color = scheme.onSurfaceVariant,
             maxLines = 1,
@@ -276,6 +285,9 @@ fun PlayerContent(
                 )
             }
             SleepButton(sleepEndAt, onSleepClick)
+            IconButton(onClick = onStop) {
+                Icon(Icons.Rounded.Stop, "Parar", tint = scheme.onSurfaceVariant)
+            }
             CastButton()
         }
         Spacer(Modifier.height(16.dp))

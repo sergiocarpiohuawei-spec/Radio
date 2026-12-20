@@ -2,6 +2,7 @@ package com.carpio.radio.playback
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -69,10 +70,20 @@ object Artwork {
         val dst = RectF(area.centerX() - w / 2, area.centerY() - h / 2, area.centerX() + w / 2, area.centerY() + h / 2)
         canvas.drawBitmap(logo, null, dst, paint)
 
+        // Android 13 y posteriores usan la imagen como fondo de la pantalla de bloqueo:
+        // ahí va el color del logo muy difuminado, sin el logo encima.
+        val final = if (Build.VERSION.SDK_INT >= 33) blur(out, size) else out
         return ByteArrayOutputStream().use { stream ->
-            out.compress(Bitmap.CompressFormat.PNG, 100, stream)
+            final.compress(Bitmap.CompressFormat.PNG, 100, stream)
             stream.toByteArray()
         }
+    }
+
+    private fun blur(src: Bitmap, size: Int): Bitmap {
+        var b = Bitmap.createScaledBitmap(src, 3, 3, true)
+        b = Bitmap.createScaledBitmap(b, 12, 12, true)
+        b = Bitmap.createScaledBitmap(b, 48, 48, true)
+        return Bitmap.createScaledBitmap(b, size, size, true)
     }
 
     /** Media de los píxeles del borde del logo (los transparentes cuentan como blanco). */
