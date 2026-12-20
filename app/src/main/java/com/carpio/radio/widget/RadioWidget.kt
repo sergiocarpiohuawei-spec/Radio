@@ -57,15 +57,17 @@ object NowPlaying {
 }
 
 /** Los cuatro diseños del widget; se elige según el tamaño que le dé el usuario. */
-enum class WidgetLayout(val res: Int) {
+enum class WidgetLayout(val res: Int, val favoriteRows: Int = 0) {
     /** 4×1: barra con lo que suena, siguiente y play. */
     BAR(R.layout.widget_bar),
     /** 2×2: tarjeta con el logo grande y play. */
     CARD(R.layout.widget_card),
     /** 4×2: reproductor con anterior, play, siguiente y parar. */
     PLAYER(R.layout.widget_player),
-    /** 4×3 o más: lo que suena y 8 favoritas con nombre. */
-    FAVORITES(R.layout.widget_favs);
+    /** 4×3: lo que suena y una fila de 4 favoritas con nombre. */
+    FAVORITES(R.layout.widget_favs, 1),
+    /** 4×4 o más: lo que suena y 8 favoritas en dos filas. */
+    FAVORITES_TALL(R.layout.widget_favs, 2);
 
     companion object {
         /** Para Android 11 y anteriores, que no eligen el diseño solos. */
@@ -73,7 +75,8 @@ enum class WidgetLayout(val res: Int) {
             heightDp < 100 -> BAR
             widthDp < 220 -> CARD
             heightDp < 190 -> PLAYER
-            else -> FAVORITES
+            heightDp < 280 -> FAVORITES
+            else -> FAVORITES_TALL
         }
     }
 }
@@ -215,6 +218,7 @@ class RadioWidget : AppWidgetProvider() {
                                 SizeF(110f, 110f) to build(app, WidgetLayout.CARD, state),
                                 SizeF(220f, 110f) to build(app, WidgetLayout.PLAYER, state),
                                 SizeF(220f, 190f) to build(app, WidgetLayout.FAVORITES, state),
+                                SizeF(220f, 280f) to build(app, WidgetLayout.FAVORITES_TALL, state),
                             )
                         )
                     } else {
@@ -315,10 +319,13 @@ class RadioWidget : AppWidgetProvider() {
                     v.setOnClickPendingIntent(R.id.btn_next, broadcast(context, 2, ACTION_NEXT, null))
                     v.setOnClickPendingIntent(R.id.btn_stop, broadcast(context, 4, ACTION_STOP, null))
                 }
-                WidgetLayout.FAVORITES -> {
+                WidgetLayout.FAVORITES, WidgetLayout.FAVORITES_TALL -> {
                     v.setOnClickPendingIntent(R.id.btn_stop, broadcast(context, 4, ACTION_STOP, null))
+                    // Si solo cabe una fila, la segunda ni se dibuja (antes se veía cortada).
+                    val shown = layout.favoriteRows * 4
+                    v.setViewVisibility(R.id.fav_row2, if (layout.favoriteRows >= 2) View.VISIBLE else View.GONE)
                     CELLS.forEachIndexed { i, cell ->
-                        val st = s.favorites.getOrNull(i)
+                        val st = s.favorites.getOrNull(i)?.takeIf { i < shown }
                         if (st == null) {
                             v.setViewVisibility(cell, View.INVISIBLE)
                             return@forEachIndexed

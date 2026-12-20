@@ -1,8 +1,15 @@
 {
-  "versionCode": 100100,
-  "versionName": "1.01",
+  "versionCode": 100200,
+  "versionName": "1.02",
   "apk": "apk/RadioCarpio.apk",
   "history": [
+    {
+      "code": 100200,
+      "name": "1.02",
+      "notes": [
+        "Widget de favoritas: si solo cabe una fila, muestra 4 favoritas sin asomar la fila de abajo. Estirándolo más, salen las 8."
+      ]
+    },
     {
       "code": 100100,
       "name": "1.01",

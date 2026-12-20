@@ -1,5 +1,8 @@
 # Novedades de CarpioFM
 
+## 1.02 — 20/12/2026
+- Widget de favoritas: si solo cabe una fila, muestra 4 favoritas sin asomar la fila de abajo. Estirándolo más, salen las 8.
+
 ## 1.01 — 20/12/2026
 - Pausa en diferido: al pausar (o si entra una llamada) la radio sigue guardando hasta 10 minutos, y al reanudar continúa justo donde lo dejaste.
 - Botón «Ir al directo» en el reproductor, el widget y la notificación, con cuánto vas por detrás («2:48 por detrás del directo»).

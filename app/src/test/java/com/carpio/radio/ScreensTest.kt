@@ -251,5 +251,6 @@ class ScreensTest {
         org.junit.Assert.assertEquals(com.carpio.radio.widget.WidgetLayout.CARD, com.carpio.radio.widget.WidgetLayout.forSize(150, 150))
         org.junit.Assert.assertEquals(com.carpio.radio.widget.WidgetLayout.PLAYER, com.carpio.radio.widget.WidgetLayout.forSize(300, 150))
         org.junit.Assert.assertEquals(com.carpio.radio.widget.WidgetLayout.FAVORITES, com.carpio.radio.widget.WidgetLayout.forSize(300, 250))
+        org.junit.Assert.assertEquals(com.carpio.radio.widget.WidgetLayout.FAVORITES_TALL, com.carpio.radio.widget.WidgetLayout.forSize(300, 320))
     }
 }
