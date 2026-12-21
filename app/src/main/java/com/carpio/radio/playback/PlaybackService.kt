@@ -64,6 +64,11 @@ class PlaybackService : MediaLibraryService() {
     private val attempts = mutableMapOf<String, Int>()
     private val refreshed = mutableSetOf<String>()
     private val retryRounds = mutableMapOf<String, Int>()
+    /** Emisoras que ya han llegado a sonar: si se cortan, se insiste más antes de rendirse. */
+    private val established = mutableSetOf<String>()
+    /** Sonaba bien y se ha cortado: lo primero es volver al mismo enlace. */
+    private val retrySame = mutableSetOf<String>()
+    private var offlineSince: Long? = null
     private var sleepJob: Job? = null
     private val leveler = Leveler()
 
@@ -82,7 +87,7 @@ class PlaybackService : MediaLibraryService() {
                     DefaultExtractorsFactory()
                         .setConstantBitrateSeekingEnabled(true)
                         .setConstantBitrateSeekingAlwaysEnabled(true),
-                ).setLoadErrorHandlingPolicy(NoResumePolicy)
+                ).setLoadErrorHandlingPolicy(retryPolicy)
             )
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -104,6 +109,10 @@ class PlaybackService : MediaLibraryService() {
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build()
             )
+            .build()
+        // Algunas emisoras HLS llevan vídeo: no se guarda (con 10 minutos llenaría la memoria).
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
             .build()
         exo.addListener(listener)
         active = exo
@@ -164,8 +173,9 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun closeIfIdle() {
         if (sessionClosed || !isStopped()) return
-        val users = session.connectedControllers.filterNot {
-            session.isMediaNotificationController(it) || it.packageName == "com.android.systemui"
+        // Solo cuentan la propia app y el coche; los mandos del sistema (cada marca tiene los suyos) no.
+        val users = session.connectedControllers.filter {
+            !session.isMediaNotificationController(it) && (it.packageName == packageName || it.packageName in reopeners)
         }
         if (users.isNotEmpty()) return
         sessionClosed = true
@@ -286,7 +296,9 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         // Al enviar a un altavoz sigue sonando allí; al desconectar, el móvil no arranca solo.
-        val keepPlaying = forCast && previous.playWhenReady
+        // Salvo que se haya elegido «Este teléfono» en «Dónde escuchar»: entonces sigue aquí.
+        val keepPlaying = if (forCast) previous.playWhenReady else AudioOutput.continueOnPhone
+        AudioOutput.continueOnPhone = false
         previous.stop()
         previous.clearMediaItems()
         active = target
@@ -317,6 +329,7 @@ class PlaybackService : MediaLibraryService() {
             val url = item.mediaMetadata.extras?.getString(EXTRA_URL) ?: return
             val id = item.mediaId
             attempts.remove(id); refreshed.remove(id); retryRounds.remove(id)
+            established += id; retrySame += id; offlineSince = null
             Repository.markWorking(id, url)
         }
 
@@ -362,7 +375,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onPlayerError(error: PlaybackException) {
             // Emisoras HLS: si la pausa fue más larga de lo que guardan, se vuelve al directo.
-            if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) goLive() else handleError()
+            if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) goLive(play = false) else handleError()
         }
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) =
@@ -427,6 +440,15 @@ class PlaybackService : MediaLibraryService() {
         val id = item.mediaId
         val st = Repository.find(id) ?: return
         val forCast = player !== exo
+        val currentUrl = item.mediaMetadata.extras?.getString(EXTRA_URL) ?: st.primaryUrl
+        if (!forCast && !isOnline()) {
+            waitForNetwork(st, currentUrl)
+            return
+        }
+        if (retrySame.remove(id)) {
+            playUrl(player, st, currentUrl, forCast)
+            return
+        }
         val urls = candidateUrls(st, forCast)
         val next = (attempts[id] ?: 0) + 1
         if (next < urls.size) {
@@ -451,11 +473,36 @@ class PlaybackService : MediaLibraryService() {
         retryLater(player, st, forCast)
     }
 
+    private fun isOnline(): Boolean {
+        val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    /**
+     * Sin internet (un túnel, el ascensor…): la emisora no tiene la culpa. Se queda conectando y
+     * vuelve a sonar sola cuando hay red; pasado un cuarto de hora se para.
+     */
+    private fun waitForNetwork(st: Station, url: String) {
+        val now = System.currentTimeMillis()
+        val since = offlineSince
+        if (since == null) {
+            offlineSince = now
+            PlaybackEvents.message.value = "Sin conexión. Seguirá sonando cuando vuelva internet."
+        } else if (now - since > OFFLINE_LIMIT_MS) {
+            offlineSince = null
+            stopAll(endCast = false)
+            return
+        }
+        playUrl(exo, st, url, false)
+    }
+
     /** Puede ser un corte de cobertura: se reintenta unas cuantas veces antes de rendirse. */
     private fun retryLater(player: Player, st: Station, forCast: Boolean) {
         val rounds = (retryRounds[st.id] ?: 0) + 1
         retryRounds[st.id] = rounds
-        if (rounds > 2) {
+        if (rounds > (if (st.id in established) 6 else 2)) {
+            established.remove(st.id)
             Repository.markBroken(st.id)
             retryRounds.remove(st.id)
             attempts.remove(st.id)
@@ -481,10 +528,8 @@ class PlaybackService : MediaLibraryService() {
 
     private fun playUrl(player: Player, st: Station, url: String, forCast: Boolean) {
         resetShift() // Al reconectar se empieza en directo.
-        val index = player.currentMediaItemIndex.coerceAtLeast(0)
-        player.replaceMediaItem(index, st.toMediaItem(url, forCast))
-        player.prepare()
-        player.play()
+        reload(player) { it.takeIf { i -> i.mediaId != st.id } ?: st.toMediaItem(url, forCast) }
+        player.prepare() // Sin play(): si se había pausado mientras reconectaba, sigue en pausa.
     }
 
     // ---------------- Temporizador ----------------
@@ -496,15 +541,16 @@ class PlaybackService : MediaLibraryService() {
             val fadeMs = 30_000L
             delay((endAt - System.currentTimeMillis() - fadeMs).coerceAtLeast(0))
             val player = active
-            val startVolume = player.volume
             val steps = 30
-            for (i in 1..steps) {
-                player.volume = startVolume * (1f - i / steps.toFloat())
-                delay(fadeMs / steps)
+            try {
+                for (i in 1..steps) {
+                    player.volume = 1f - i / steps.toFloat()
+                    delay(fadeMs / steps)
+                }
+                stopAll() // Del todo: en pausa seguiría descargando y con la notificación puesta.
+            } finally {
+                player.volume = 1f // También si se cancela o se alarga mientras iba bajando.
             }
-            player.pause()
-            player.volume = startVolume
-            SleepTimer.cancel()
         }
     }
 
@@ -647,6 +693,7 @@ class PlaybackService : MediaLibraryService() {
     private fun resetShift() {
         TimeShift.lag.value = Lag()
         TimeShift.peakPositionMs = 0
+        trackLag() // Si está en pausa, el retraso empieza a contar desde ahora.
     }
 
     /** Lleva la cuenta de cuánto va por detrás: crece mientras está en pausa. */
@@ -666,14 +713,25 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** Descarta lo guardado y vuelve a lo que se emite ahora mismo. */
-    private fun goLive() {
+    private fun goLive(play: Boolean = true) {
         val player = active
         if (player.mediaItemCount == 0) return
         resetShift()
         attempts.clear()
-        player.playWhenReady = true
+        if (play) player.playWhenReady = true
         player.stop()
+        reload(player) { it }
         player.prepare()
+    }
+
+    /**
+     * Vuelve a poner la lista empezando desde cero. Si solo se hiciera prepare(), el reproductor
+     * recordaría por dónde iba y pediría a la emisora saltar hasta ahí, cosa que no sabe hacer.
+     */
+    private fun reload(player: Player, map: (MediaItem) -> MediaItem) {
+        val index = player.currentMediaItemIndex.coerceAtLeast(0)
+        val items = (0 until player.mediaItemCount).map { map(player.getMediaItemAt(it)) }
+        player.setMediaItems(items, index, C.TIME_UNSET)
     }
 
     private val liveButton = CommandButton.Builder()
@@ -717,18 +775,25 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * Si se corta la conexión no se reintenta por dentro: con las emisoras que se pueden mover
-     * (MP3/AAC) se pediría seguir «desde el byte X», y la radio en directo no sabe hacerlo.
-     * El error llega a [handleError], que vuelve a conectar desde el directo.
+     * Emisoras MP3/AAC: si se corta la conexión no se reintenta por dentro, porque se pediría
+     * seguir «desde el byte X» y la radio en directo no sabe hacerlo; [handleError] vuelve a
+     * conectar. Sin internet, en cambio, se insiste cada 3 s hasta poder conectar desde cero.
+     * Las HLS van por trozos sueltos y sí se pueden reintentar.
      */
-    private object NoResumePolicy : DefaultLoadErrorHandlingPolicy() {
-        override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
-            if (info.mediaLoadData.dataType == C.DATA_TYPE_MEDIA) C.TIME_UNSET else super.getRetryDelayMsFor(info)
+    private val retryPolicy = object : DefaultLoadErrorHandlingPolicy() {
+        override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+            val progressive = info.mediaLoadData.dataType == C.DATA_TYPE_MEDIA &&
+                info.mediaLoadData.trackType == C.TRACK_TYPE_UNKNOWN
+            if (!progressive) return super.getRetryDelayMsFor(info)
+            val fromZero = info.loadEventInfo.dataSpec.position == 0L && info.loadEventInfo.bytesLoaded == 0L
+            return if (fromZero && !isOnline()) 3_000 else C.TIME_UNSET
+        }
     }
 
     companion object {
         val CMD_STOP = SessionCommand("com.carpio.radio.STOP", Bundle.EMPTY)
         val CMD_LIVE = SessionCommand("com.carpio.radio.LIVE", Bundle.EMPTY)
+        private const val OFFLINE_LIMIT_MS = 15 * 60_000L
         private const val ROOT = "root"
         private const val FAVORITES = "favorites"
         private const val RECENTS = "recents"

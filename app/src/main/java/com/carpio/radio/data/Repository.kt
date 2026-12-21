@@ -96,7 +96,7 @@ object Repository {
 
     private var catalogUpdatedAt = 0L
     /** Emisoras reproducidas desde Explorar que no están en favoritas ni recientes. */
-    private val known = mutableMapOf<String, Station>()
+    private val known = java.util.concurrent.ConcurrentHashMap<String, Station>()
 
     private const val MAX_RECENTS = 12
     private const val MAX_SONGS = 300
@@ -122,9 +122,10 @@ object Repository {
     }
 
     private fun save() {
-        val snapshot = Saved(_favorites.value, _recents.value, lastSeenVersion, _songs.value, _sound.value)
         scope.launch {
             synchronized(this@Repository) {
+                // Se copia aquí dentro: así un guardado viejo nunca pisa a uno más nuevo.
+                val snapshot = Saved(_favorites.value, _recents.value, lastSeenVersion, _songs.value, _sound.value)
                 val tmp = File(stateFile.path + ".tmp")
                 tmp.writeText(json.encodeToString(snapshot))
                 tmp.renameTo(stateFile)

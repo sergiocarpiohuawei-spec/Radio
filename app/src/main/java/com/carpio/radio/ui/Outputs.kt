@@ -46,6 +46,7 @@ import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
 import com.carpio.radio.playback.AudioOutput
 import com.carpio.radio.playback.PlaybackEvents
+import com.carpio.radio.widget.NowPlaying
 import com.google.android.gms.cast.framework.CastContext
 
 /** Un sitio donde puede sonar la radio. */
@@ -133,7 +134,10 @@ fun OutputSheet(onDismiss: () -> Unit) {
     }
 
     fun toPhone(speaker: Boolean) {
-        if (castDevice != null) runCatching { cast?.sessionManager?.endCurrentSession(true) }
+        if (castDevice != null) {
+            AudioOutput.continueOnPhone = NowPlaying.playing
+            runCatching { cast?.sessionManager?.endCurrentSession(true) }
+        }
         AudioOutput.preferSpeaker.value = speaker
         onDismiss()
     }

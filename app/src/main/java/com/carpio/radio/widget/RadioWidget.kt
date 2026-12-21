@@ -290,7 +290,7 @@ class RadioWidget : AppWidgetProvider() {
             // «Ir al directo»: siempre a mano; atenuado cuando ya se está en directo.
             if (layout != WidgetLayout.PLAYER) {
                 v.setOnClickPendingIntent(R.id.btn_live, broadcast(context, 5, ACTION_LIVE, null))
-                v.setFloat(R.id.btn_live, "setAlpha", if (s.lag.isBehind) 1f else 0.35f)
+                v.setInt(R.id.btn_live, "setImageAlpha", if (s.lag.isBehind) 255 else 90)
             }
             v.setImageViewBitmap(R.id.now_logo, if (current != null) tile(current, s.logos[current.id], false, false) else brandTile(context))
 

@@ -6,8 +6,8 @@ plugins {
     id("app.cash.paparazzi")
 }
 
-val appVersionName = System.getenv("VERSION_NAME") ?: "1.08"
-val appVersionCode = (System.getenv("VERSION_CODE") ?: "100800").toInt()
+val appVersionName = System.getenv("VERSION_NAME") ?: "1.09"
+val appVersionCode = (System.getenv("VERSION_CODE") ?: "100900").toInt()
 
 android {
     namespace = "com.carpio.radio"

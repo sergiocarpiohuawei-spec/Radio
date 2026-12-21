@@ -1,5 +1,13 @@
 # Novedades de CarpioFM
 
+## 1.09 — 21/12/2026
+- Si te quedas sin cobertura (un túnel, el ascensor…), la radio espera y vuelve a sonar sola cuando hay internet. Antes se paraba y marcaba la emisora como caída.
+- Tras un corte vuelve primero al mismo enlace e insiste más antes de decir «Radio no encontrada».
+- Si pausas mientras está reconectando, se queda en pausa.
+- Al pasar de un Chromecast a «Este teléfono», la radio sigue sonando en el móvil.
+- El temporizador para dormir cierra la radio del todo, y si lo cancelas mientras baja el volumen, el sonido vuelve a su sitio.
+- El buscador de emisoras va más fluido.
+
 ## 1.08 — 21/12/2026
 - Nuevo botón «Dónde escuchar» (arriba y en el reproductor): elige entre este teléfono, tus auriculares si están conectados o un Chromecast cercano.
 - Si eliges «Este teléfono» con los auriculares puestos, suena por el altavoz; al volver a conectar unos auriculares, pasa a ellos.

@@ -18,6 +18,7 @@ import com.carpio.radio.playback.PlaybackEvents
 import com.carpio.radio.playback.PlaybackService
 import com.carpio.radio.playback.castUrl
 import com.carpio.radio.playback.toMediaItem
+import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -94,12 +95,11 @@ class PlayerConnection(context: Context) {
         override fun onEvents(player: Player, events: Player.Events) = refresh()
     }
 
-    private var connecting = false
+    private var connecting: ListenableFuture<MediaController>? = null
     private val pending = mutableListOf<(MediaController) -> Unit>()
 
     fun connect() {
-        if (controller != null || connecting) return
-        connecting = true
+        if (controller != null || connecting != null) return
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
         val future = MediaController.Builder(app, token)
             .setListener(object : MediaController.Listener {
@@ -112,8 +112,11 @@ class PlayerConnection(context: Context) {
                 }
             })
             .buildAsync()
+        connecting = future
         future.addListener({
-            connecting = false
+            // Si se ha salido de la app mientras conectaba, esta conexión ya no vale.
+            if (connecting !== future) return@addListener
+            connecting = null
             runCatching { future.get() }.getOrNull()?.let { c ->
                 controller = c
                 c.addListener(listener)
@@ -133,6 +136,7 @@ class PlayerConnection(context: Context) {
     }
 
     fun release() {
+        connecting?.let { connecting = null; MediaController.releaseFuture(it) }
         controller?.removeListener(listener)
         controller?.release()
         controller = null

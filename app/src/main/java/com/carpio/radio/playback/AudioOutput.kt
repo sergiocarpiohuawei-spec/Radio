@@ -10,6 +10,9 @@ object AudioOutput {
     /** true si se ha elegido «Este teléfono» con los auriculares conectados. */
     val preferSpeaker = MutableStateFlow(false)
 
+    /** Se ha elegido el móvil mientras sonaba en un Chromecast: al desconectarlo, sigue aquí. */
+    @Volatile var continueOnPhone = false
+
     fun isHeadphones(d: AudioDeviceInfo): Boolean = when (d.type) {
         AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
         AudioDeviceInfo.TYPE_WIRED_HEADSET,

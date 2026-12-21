@@ -29,9 +29,12 @@ data class Station(
         ).joinToString(" · ")
 }
 
+private val ACCENTS = Regex("\\p{Mn}+")
+private val SYMBOLS = Regex("[^a-z0-9]")
+
 fun normalize(s: String): String {
     val n = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
-    return n.replace(Regex("\\p{Mn}+"), "").replace(Regex("[^a-z0-9]"), "")
+    return n.replace(ACCENTS, "").replace(SYMBOLS, "")
 }
 
 /** Tipo MIME aproximado a partir del enlace, necesario para Chromecast. */

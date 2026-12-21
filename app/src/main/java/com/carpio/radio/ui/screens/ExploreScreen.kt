@@ -79,12 +79,16 @@ fun ExploreScreen(
     var zoneMenu by remember { mutableStateOf(false) }
 
     val filtering = query.isNotBlank() || zone != null || genre != null
+    // Nombres y etiquetas ya preparados: buscar no se atasca al escribir.
+    val index = remember(catalog) {
+        catalog.associate { it.id to (listOf(it.name) + it.tags).joinToString("|") { t -> normalize(t) } }
+    }
     val results = remember(catalog, query, zone, genre) {
         val q = normalize(query)
         catalog.asSequence()
             .filter { zone == null || it.zone == zone }
             .filter { genre == null || genre!!.matches(it) }
-            .filter { q.isEmpty() || normalize(it.name).contains(q) || it.tags.any { t -> normalize(t).contains(q) } }
+            .filter { q.isEmpty() || index[it.id].orEmpty().contains(q) }
             .sortedWith(compareByDescending<Station> { it.ok }.thenByDescending { it.votes })
             .take(if (filtering) 400 else 100)
             .toList()
