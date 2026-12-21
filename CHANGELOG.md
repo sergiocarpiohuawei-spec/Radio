@@ -2,10 +2,12 @@
 
 ## 1.09 — 21/12/2026
 - Si te quedas sin cobertura (un túnel, el ascensor…), la radio espera y vuelve a sonar sola cuando hay internet. Antes se paraba y marcaba la emisora como caída.
+- Si una emisora cierra la conexión, se vuelve a conectar con ella. Antes podía quedarse muda o saltar sola a la siguiente favorita.
 - Tras un corte vuelve primero al mismo enlace e insiste más antes de decir «Radio no encontrada».
 - Si pausas mientras está reconectando, se queda en pausa.
 - Al pasar de un Chromecast a «Este teléfono», la radio sigue sonando en el móvil.
 - El temporizador para dormir cierra la radio del todo, y si lo cancelas mientras baja el volumen, el sonido vuelve a su sitio.
+- «Ir al directo» vuelve siempre bien al momento actual.
 - El buscador de emisoras va más fluido.
 
 ## 1.08 — 21/12/2026

@@ -114,6 +114,8 @@ class PlaybackService : MediaLibraryService() {
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
             .build()
+        // Una radio no tiene final: si el servidor cierra la conexión, que no salte a la siguiente favorita.
+        exo.pauseAtEndOfMediaItems = true
         exo.addListener(listener)
         active = exo
 
@@ -371,6 +373,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             trackLag()
+            if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) reconnectEnded()
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -432,6 +435,16 @@ class PlaybackService : MediaLibraryService() {
             // Mismo enlace: ExoPlayer actualiza los datos sin cortar el sonido.
             exo.replaceMediaItem(exo.currentMediaItemIndex, updated)
         }
+    }
+
+    /** La emisora ha cerrado la conexión sin dar error: se vuelve a conectar con ella. */
+    private fun reconnectEnded() {
+        if (active !== exo) return
+        val st = exo.currentMediaItem?.mediaId?.let { Repository.find(it) } ?: return
+        val tooShort = exo.currentPosition < 10_000
+        if (tooShort) exo.stop() // Un audio de pocos segundos: con espera, para no insistir sin parar.
+        exo.playWhenReady = true
+        if (tooShort) retryLater(exo, st, false) else handleError()
     }
 
     private fun handleError() {
