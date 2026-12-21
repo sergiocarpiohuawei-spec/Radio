@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
@@ -316,6 +319,24 @@ class ScreensTest {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    @Test fun outputs() = paparazzi.snapshot {
+        RadioTheme {
+            Surface(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.Column(Modifier.padding(top = 32.dp)) {
+                    com.carpio.radio.ui.OutputList(
+                        listOf(
+                            com.carpio.radio.ui.OutputOption("Este teléfono", "Altavoz del móvil", androidx.compose.material.icons.Icons.Rounded.PhoneAndroid, false) {},
+                            com.carpio.radio.ui.OutputOption("HUAWEI FreeBuds Pro 3", "Auriculares conectados", androidx.compose.material.icons.Icons.Rounded.Headphones, true) {},
+                            com.carpio.radio.ui.OutputOption("Salón", "Chromecast", androidx.compose.material.icons.Icons.Rounded.Cast, false) {},
+                            com.carpio.radio.ui.OutputOption("Altavoces de casa", "Grupo de altavoces", androidx.compose.material.icons.Icons.Rounded.Cast, false) {},
+                        ),
+                        searching = false,
+                    )
                 }
             }
         }

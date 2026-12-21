@@ -73,7 +73,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.carpio.radio.ui.CastButton
+import com.carpio.radio.ui.OutputButton
 import com.carpio.radio.ui.Equalizer
 import com.carpio.radio.ui.PlayerUi
 import com.carpio.radio.ui.StationLogo
@@ -288,7 +288,7 @@ fun PlayerContent(
             IconButton(onClick = onStop) {
                 Icon(Icons.Rounded.Stop, "Parar", tint = scheme.onSurfaceVariant)
             }
-            CastButton()
+            OutputButton()
         }
         Spacer(Modifier.height(16.dp))
     }

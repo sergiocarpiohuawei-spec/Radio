@@ -118,6 +118,10 @@ class PlaybackService : MediaLibraryService() {
         setupCast()
         scope.launch { SleepTimer.endAt.collect { scheduleSleep(it) } }
         scope.launch { Repository.sound.collect { leveler.update(exo.audioSessionId, it.leveler) } }
+        // «Dónde escuchar»: altavoz del móvil a la fuerza o lo normal (auriculares si hay).
+        val audio = getSystemService(android.media.AudioManager::class.java)
+        scope.launch { AudioOutput.preferSpeaker.collect { exo.setPreferredAudioDevice(AudioOutput.target(audio)) } }
+        audio.registerAudioDeviceCallback(headphonesWatcher, null)
         scope.launch {
             TimeShift.lag.collect { lag ->
                 if (!sessionClosed) session.setCustomLayout(customLayout(lag))
@@ -191,7 +195,15 @@ class PlaybackService : MediaLibraryService() {
         if (isStopped()) stopSelf()
     }
 
+    /** Al conectar unos auriculares, la radio pasa a sonar por ellos (se olvida «Este teléfono»). */
+    private val headphonesWatcher = object : android.media.AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>?) {
+            if (added?.any { AudioOutput.isHeadphones(it) } == true) AudioOutput.preferSpeaker.value = false
+        }
+    }
+
     override fun onDestroy() {
+        getSystemService(android.media.AudioManager::class.java).unregisterAudioDeviceCallback(headphonesWatcher)
         NowPlaying.playing = false
         RadioWidget.refresh(this)
         scope.cancel()

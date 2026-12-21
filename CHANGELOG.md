@@ -1,5 +1,9 @@
 # Novedades de CarpioFM
 
+## 1.08 — 21/12/2026
+- Nuevo botón «Dónde escuchar» (arriba y en el reproductor): elige entre este teléfono, tus auriculares si están conectados o un Chromecast cercano.
+- Si eliges «Este teléfono» con los auriculares puestos, suena por el altavoz; al volver a conectar unos auriculares, pasa a ellos.
+
 ## 1.07 — 20/12/2026
 - Se quita el despertador de Ajustes.
 - Ajustes: «Ver novedades» va debajo de «Buscar actualizaciones», que ahora ocupa todo el ancho.

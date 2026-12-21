@@ -231,7 +231,7 @@ private fun RadioApp(connection: PlayerConnection) {
                     } else if (songsPage) {
                         if (songs.isNotEmpty()) TextButton(onClick = { clearSongs = true }) { Text("Borrar todo") }
                     } else if (!settings) {
-                        CastButton()
+                        OutputButton()
                         IconButton(onClick = { songsPage = true }) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Canciones escuchadas") }
                         IconButton(onClick = { settings = true }) { Icon(Icons.Rounded.Settings, "Ajustes") }
                     }

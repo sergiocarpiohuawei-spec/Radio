@@ -1,8 +1,16 @@
 {
-  "versionCode": 100700,
-  "versionName": "1.07",
+  "versionCode": 100800,
+  "versionName": "1.08",
   "apk": "apk/RadioCarpio.apk",
   "history": [
+    {
+      "code": 100800,
+      "name": "1.08",
+      "notes": [
+        "Nuevo botón «Dónde escuchar» (arriba y en el reproductor): elige entre este teléfono, tus auriculares si están conectados o un Chromecast cercano.",
+        "Si eliges «Este teléfono» con los auriculares puestos, suena por el altavoz; al volver a conectar unos auriculares, pasa a ellos."
+      ]
+    },
     {
       "code": 100700,
       "name": "1.07",
