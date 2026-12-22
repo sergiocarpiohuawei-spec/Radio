@@ -326,21 +326,22 @@ fun LagButton(behindMs: Long, onGoLive: () -> Unit, modifier: Modifier = Modifie
  */
 @Composable
 private fun TimeShiftBar(info: ShiftInfo, onSeekBehind: (Long) -> Unit, onGoLive: () -> Unit) {
-    var dragging by remember { mutableStateOf<Float?>(null) }
-    val maxBehind = maxOf(info.maxBehindMs, info.behindMs, 5_000L).toFloat()
-    val shown = dragging?.let { -it.toLong() } ?: info.behindMs
+    // Mientras se arrastra: dónde está el dedo (0..1) y el recorrido que había al empezar.
+    var dragging by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    val maxBehind = dragging?.second ?: maxOf(info.maxBehindMs, info.behindMs, 5_000L).toFloat()
+    val shown = dragging?.let { (at, max) -> ((1f - at) * max).toLong() } ?: info.behindMs
     val behind = shown >= 2_000
     val scheme = MaterialTheme.colorScheme
     Spacer(Modifier.height(12.dp))
     Column(Modifier.fillMaxWidth()) {
         Slider(
-            value = (dragging ?: -info.behindMs.toFloat()).coerceIn(-maxBehind, 0f),
-            onValueChange = { dragging = it },
+            // Siempre de 0 a 1: si el recorrido cambiase con cada segundo, se cortaría el arrastre.
+            value = (dragging?.first ?: (1f - info.behindMs / maxBehind)).coerceIn(0f, 1f),
+            onValueChange = { dragging = it to maxBehind },
             onValueChangeFinished = {
-                dragging?.let { onSeekBehind(-it.toLong()) }
+                dragging?.let { (at, max) -> onSeekBehind(((1f - at) * max).toLong()) }
                 dragging = null
             },
-            valueRange = -maxBehind..0f,
             enabled = info.seekable,
         )
         Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {

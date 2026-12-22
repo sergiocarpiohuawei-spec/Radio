@@ -54,10 +54,11 @@ class PlayerConnection(context: Context) {
     private fun computeShift(): ShiftInfo? {
         val c = controller ?: return null
         if (c.mediaItemCount == 0 || PlaybackEvents.casting.value) return null
+        val engine = TimeShift.engine ?: return null
         val behind = TimeShift.lag.value.ms()
-        val pos = c.currentPosition
+        val pos = engine.currentPosition
         // Directo: en HLS el final de la ventana; en MP3/AAC hasta donde ha llegado la descarga.
-        val edge = if (c.isCurrentMediaItemLive && c.duration != C.TIME_UNSET) c.duration else c.bufferedPosition
+        val edge = if (engine.isCurrentMediaItemLive && engine.duration != C.TIME_UNSET) engine.duration else engine.bufferedPosition
         val earliest = (maxOf(TimeShift.peakPositionMs, pos) - TimeShift.MAX_MS + 5_000).coerceAtLeast(0)
         val forward = (edge - pos - 1_500).coerceAtLeast(0)
         return ShiftInfo(
@@ -73,7 +74,7 @@ class PlayerConnection(context: Context) {
     private var seekableId: String? = null
     private fun seekableNow(c: MediaController): Boolean {
         val id = c.currentMediaItem?.mediaId
-        if (c.isCurrentMediaItemSeekable) seekableId = id
+        if (TimeShift.engine?.isCurrentMediaItemSeekable == true) seekableId = id
         return id != null && id == seekableId
     }
 
@@ -82,13 +83,14 @@ class PlayerConnection(context: Context) {
      * guardado. Si se lleva al extremo derecho y lo guardado no llega al ahora, vuelve al directo.
      */
     fun seekBehind(targetBehindMs: Long) {
-        val c = controller ?: return
         val info = computeShift() ?: return
         if (targetBehindMs <= info.minBehindMs + 1_000 && info.minBehindMs > 3_000 || targetBehindMs < 1_500) {
             goLive(); return
         }
         val target = targetBehindMs.coerceIn(info.minBehindMs, info.maxBehindMs)
-        c.seekTo(c.currentPosition + (info.behindMs - target))
+        // Directo al reproductor (es el mismo proceso): el mando no conoce la posición.
+        val engine = TimeShift.engine ?: return
+        if (engine.isCurrentMediaItemSeekable) engine.seekTo(engine.currentPosition + (info.behindMs - target))
     }
 
     private val listener = object : Player.Listener {

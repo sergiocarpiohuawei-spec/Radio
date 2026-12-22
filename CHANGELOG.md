@@ -1,5 +1,11 @@
 # Novedades de CarpioFM
 
+## 1.10 — 21/12/2026
+- Pantalla de bloqueo y notificación: se dejan de enviar el tiempo y la posición, para que el móvil no pinte la barra de avance vacía.
+- Reproductor: la barra del retraso ya se puede mover en casi todas las emisoras. Antes, en las que envían la canción que suena, se veía pero no hacía nada.
+- Si vas con retraso, el título de la canción es el de lo que estás oyendo.
+- Algunas emisoras (AAC) empiezan a sonar antes.
+
 ## 1.09 — 21/12/2026
 - Si te quedas sin cobertura (un túnel, el ascensor…), la radio espera y vuelve a sonar sola cuando hay internet. Antes se paraba y marcaba la emisora como caída.
 - Si una emisora cierra la conexión, se vuelve a conectar con ella. Antes podía quedarse muda o saltar sola a la siguiente favorita.

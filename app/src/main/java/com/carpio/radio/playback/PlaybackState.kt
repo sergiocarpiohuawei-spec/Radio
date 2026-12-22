@@ -29,6 +29,8 @@ data class Lag(val baseMs: Long = 0, val pausedSince: Long? = null) {
 object TimeShift {
     const val MAX_MS = 10 * 60_000L
     val lag = MutableStateFlow(Lag())
+    /** El reproductor del móvil, para que la app sepa por dónde va (al sistema no se le dice). */
+    @Volatile var engine: androidx.media3.common.Player? = null
     /**
      * Posición más avanzada a la que llegó la reproducción desde que se conectó. Lo guardado
      * hacia atrás son los 10 minutos anteriores a ese punto: no se puede retroceder más.

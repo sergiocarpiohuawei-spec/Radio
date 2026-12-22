@@ -6,6 +6,7 @@ import com.carpio.radio.data.RadioBrowser
 import com.carpio.radio.data.Station
 import com.carpio.radio.data.mimeTypeFor
 import com.carpio.radio.data.normalize
+import com.carpio.radio.playback.parseIcyTitle
 import com.carpio.radio.update.Changelog
 import com.carpio.radio.update.Updater
 import org.junit.Assert.assertEquals
@@ -17,6 +18,15 @@ import java.io.File
 import java.util.Calendar
 
 class LogicTest {
+    @Test fun icyTitles() {
+        fun block(text: String, charset: java.nio.charset.Charset = Charsets.UTF_8) = text.toByteArray(charset).copyOf(96)
+        assertEquals("Rosalía - Malamente", parseIcyTitle(block("StreamTitle='Rosalía - Malamente';StreamUrl='';")))
+        assertEquals("Peña - Año", parseIcyTitle(block("StreamTitle='Peña - Año';", Charsets.ISO_8859_1)))
+        assertEquals("Guns N' Roses - Don't Cry", parseIcyTitle(block("StreamTitle='Guns N' Roses - Don't Cry';")))
+        assertEquals("", parseIcyTitle(block("StreamTitle='';")))
+        assertNull(parseIcyTitle(ByteArray(16)))
+    }
+
     @Test fun versionComparison() {
         assertTrue(Updater.isNewer("0.2", "0.1"))
         assertTrue(Updater.isNewer("0.10", "0.9"))
@@ -28,7 +38,7 @@ class LogicTest {
     @Test fun changelogParsesRepoFile() {
         val text = File("../CHANGELOG.md").readText()
         val entries = Changelog.parse(text)
-        assertEquals("1.09", entries.first().version)
+        assertEquals("1.10", entries.first().version)
         assertTrue(entries.first().items.isNotEmpty())
         assertTrue(entries.last().items.size >= 5)
     }

@@ -12,8 +12,6 @@ import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import androidx.media3.common.Metadata
-import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -27,6 +25,7 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.CommandButton
 import androidx.media3.session.SessionCommand
@@ -79,14 +78,13 @@ class PlaybackService : MediaLibraryService() {
             .setUserAgent("RadioCarpio/1.0")
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(20_000)
+        val sources = DefaultDataSource.Factory(this, http)
         exo = ExoPlayer.Builder(this)
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(
-                    DefaultDataSource.Factory(this, http),
+                    { IcyTitleSource(sources.createDataSource(), ::onIcyTitle) },
                     // Permite moverse por lo guardado de una emisora MP3 o AAC (como un podcast).
-                    DefaultExtractorsFactory()
-                        .setConstantBitrateSeekingEnabled(true)
-                        .setConstantBitrateSeekingAlwaysEnabled(true),
+                    LiveExtractorsFactory(DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)),
                 ).setLoadErrorHandlingPolicy(retryPolicy)
             )
             .setAudioAttributes(
@@ -118,15 +116,24 @@ class PlaybackService : MediaLibraryService() {
         exo.pauseAtEndOfMediaItems = true
         exo.addListener(listener)
         active = exo
+        TimeShift.engine = exo
 
         session = buildSession()
 
         setMediaNotificationProvider(
-            DefaultMediaNotificationProvider.Builder(this).build().apply {
-                setSmallIcon(R.drawable.ic_notification)
-            }
+            NoTimerProvider(
+                DefaultMediaNotificationProvider.Builder(this).build().apply {
+                    setSmallIcon(R.drawable.ic_notification)
+                }
+            )
         )
         setupCast()
+        scope.launch {
+            while (true) {
+                delay(1_000)
+                if (titles.isNotEmpty() && exo.isPlaying) showTitle()
+            }
+        }
         scope.launch { SleepTimer.endAt.collect { scheduleSleep(it) } }
         scope.launch { Repository.sound.collect { leveler.update(exo.audioSessionId, it.leveler) } }
         // «Dónde escuchar»: altavoz del móvil a la fuerza o lo normal (auriculares si hay).
@@ -223,6 +230,7 @@ class PlaybackService : MediaLibraryService() {
         session.release()
         cast?.setSessionAvailabilityListener(null)
         cast?.release()
+        TimeShift.engine = null
         exo.release()
         super.onDestroy()
     }
@@ -237,6 +245,13 @@ class PlaybackService : MediaLibraryService() {
         // Sin duración: la pantalla de bloqueo no pinta la barra de progreso (en la radio no sirve).
         override fun getDuration(): Long = C.TIME_UNSET
         override fun getContentDuration(): Long = C.TIME_UNSET
+
+        // Tampoco la posición («desconocida» para Android): algunos móviles (Huawei) pintan con
+        // ella una barra vacía. La propia app la lee de TimeShift.engine.
+        override fun getCurrentPosition(): Long = UNKNOWN_POSITION
+        override fun getContentPosition(): Long = UNKNOWN_POSITION
+        override fun getBufferedPosition(): Long = 0
+        override fun getContentBufferedPosition(): Long = 0
 
         override fun getMediaMetadata(): MediaMetadata {
             val stream = super.getMediaMetadata()
@@ -343,12 +358,6 @@ class PlaybackService : MediaLibraryService() {
             publishWidget()
         }
 
-        override fun onMetadata(metadata: Metadata) {
-            val icy = (0 until metadata.length()).map { metadata[it] }.filterIsInstance<IcyInfo>().firstOrNull()
-                ?: return
-            setLiveTitle(icy.title?.trim()?.takeIf { it.isNotEmpty() })
-        }
-
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_READY) {
                 PlaybackEvents.message.value = null
@@ -366,6 +375,7 @@ class PlaybackService : MediaLibraryService() {
             TimeShift.peakPositionMs = maxOf(TimeShift.peakPositionMs, oldPosition.positionMs)
             val lag = TimeShift.lag.value
             TimeShift.lag.value = lag.copy(baseMs = (lag.baseMs + oldPosition.positionMs - newPosition.positionMs).coerceAtLeast(0))
+            scope.launch { showTitle() }
         }
 
         // Una llamada no cambia playWhenReady: Android «suspende» la reproducción. Se cuenta igual.
@@ -383,6 +393,31 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) =
             leveler.update(audioSessionId, Repository.sound.value.leveler)
+    }
+
+    /** Un título de la emisora y a partir de qué punto de lo guardado corresponde. */
+    private class TimedTitle(val atMs: Long, val title: String?)
+
+    private val titles = ArrayDeque<TimedTitle>()
+    private var shownTitle: TimedTitle? = null
+
+    /** Llega al descargar, que con retraso es minutos antes de oírse: se apunta para su momento. */
+    private fun onIcyTitle(uri: android.net.Uri, title: String?) {
+        scope.launch {
+            if (active !== exo || exo.currentMediaItem?.localConfiguration?.uri != uri) return@launch
+            if (titles.isNotEmpty() && titles.last().title == title) return@launch
+            titles += TimedTitle(if (titles.isEmpty()) 0 else exo.bufferedPosition, title)
+            while (titles.size > 100) titles.removeFirst()
+            showTitle()
+        }
+    }
+
+    private fun showTitle() {
+        val now = exo.currentPosition
+        val current = titles.lastOrNull { it.atMs <= now } ?: return
+        if (current === shownTitle) return
+        shownTitle = current
+        setLiveTitle(current.title)
     }
 
     /**
@@ -706,6 +741,8 @@ class PlaybackService : MediaLibraryService() {
     private fun resetShift() {
         TimeShift.lag.value = Lag()
         TimeShift.peakPositionMs = 0
+        titles.clear()
+        shownTitle = null
         trackLag() // Si está en pausa, el retraso empieza a contar desde ahora.
     }
 
@@ -803,7 +840,26 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** Notificación sin el contador de tiempo: en una radio no dice nada. */
+    private class NoTimerProvider(private val base: MediaNotification.Provider) : MediaNotification.Provider by base {
+        override fun createNotification(
+            mediaSession: MediaSession,
+            mediaButtonPreferences: ImmutableList<CommandButton>,
+            actionFactory: MediaNotification.ActionFactory,
+            onNotificationChangedCallback: MediaNotification.Provider.Callback,
+        ): MediaNotification = base.createNotification(mediaSession, mediaButtonPreferences, actionFactory) {
+            onNotificationChangedCallback.onNotificationChanged(withoutTimer(it))
+        }.let(::withoutTimer)
+
+        private fun withoutTimer(n: MediaNotification) = n.apply {
+            notification.extras.putBoolean(android.app.Notification.EXTRA_SHOW_CHRONOMETER, false)
+            notification.extras.putBoolean(android.app.Notification.EXTRA_SHOW_WHEN, false)
+        }
+    }
+
     companion object {
+        /** PlaybackState.PLAYBACK_POSITION_UNKNOWN */
+        private const val UNKNOWN_POSITION = -1L
         val CMD_STOP = SessionCommand("com.carpio.radio.STOP", Bundle.EMPTY)
         val CMD_LIVE = SessionCommand("com.carpio.radio.LIVE", Bundle.EMPTY)
         private const val OFFLINE_LIMIT_MS = 15 * 60_000L

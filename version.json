@@ -1,8 +1,18 @@
 {
-  "versionCode": 100900,
-  "versionName": "1.09",
+  "versionCode": 101000,
+  "versionName": "1.10",
   "apk": "apk/RadioCarpio.apk",
   "history": [
+    {
+      "code": 101000,
+      "name": "1.10",
+      "notes": [
+        "Pantalla de bloqueo y notificación: se dejan de enviar el tiempo y la posición, para que el móvil no pinte la barra de avance vacía.",
+        "Reproductor: la barra del retraso ya se puede mover en casi todas las emisoras. Antes, en las que envían la canción que suena, se veía pero no hacía nada.",
+        "Si vas con retraso, el título de la canción es el de lo que estás oyendo.",
+        "Algunas emisoras (AAC) empiezan a sonar antes."
+      ]
+    },
     {
       "code": 100900,
       "name": "1.09",
